@@ -1,6 +1,8 @@
 import { useState } from "react";
 import CustomerNavbar from "../components/CustomerNavbar";
 import BrandLogo from "../components/BrandLogo";
+import { useStore } from "../store";
+import { rememberInquiry } from "./Inquiry";
 
 const assetModules = import.meta.glob("../assets/*.{png,jpg,jpeg,webp,avif}", {
   eager: true,
@@ -72,6 +74,27 @@ export default function Home(props) {
   const { onNavigate, onScrollAnchor, addToCart, theme = "light" } = props;
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [contactSent, setContactSent] = useState(false);
+  const { sendInquiry } = useStore();
+  const [contactRef, setContactRef] = useState("");
+  const [contactErr, setContactErr] = useState("");
+  const [contactBusy, setContactBusy] = useState(false);
+  const [inqForm, setInqForm] = useState({ name: "", contact: "", message: "" });
+  const setInq = (k) => (e) => setInqForm((f) => ({ ...f, [k]: e.target.value }));
+
+  async function submitInquiry(e) {
+    e.preventDefault();
+    setContactErr("");
+    setContactBusy(true);
+    const r = await sendInquiry(inqForm);
+    setContactBusy(false);
+    if (r.error) {
+      setContactErr(r.error);
+      return;
+    }
+    rememberInquiry(r.inquiry.reference, r.inquiry.name);
+    setContactRef(r.inquiry.reference);
+    setContactSent(true);
+  }
 
   const heroImage = pickAsset(["hero", "banner", "bouquet", "studio"], 0);
 
@@ -507,25 +530,47 @@ export default function Home(props) {
             {contactSent ? (
               <div style={{ padding: 14, borderLeft: "3px solid var(--forest)", color: "var(--accent-ink)", fontWeight: 600 }}>
                 Thank you. Your inquiry has been received by our Naga City florist desk.
+                <div style={{ marginTop: 10, fontWeight: 500, color: "var(--muted)", fontSize: "0.9rem" }}>
+                  We will reply on your inquiry page. Keep an eye out there.
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate?.(`/inquiry/${contactRef}`)}
+                  style={{
+                    marginTop: 10,
+                    border: "none",
+                    background: "var(--forest)",
+                    color: "#ffffff",
+                    padding: "9px 18px",
+                    borderRadius: 10,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  View my inquiry
+                </button>
               </div>
             ) : (
               <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setContactSent(true);
-                }}
+                onSubmit={submitInquiry}
                 style={{ display: "flex", flexDirection: "column", gap: 12 }}
               >
-                <input type="text" required placeholder="Your Full Name" className="ddf-line-input" />
-                <input type="tel" required placeholder="Mobile Number (09XX XXX XXXX)" className="ddf-line-input" />
+                <input type="text" required placeholder="Your Full Name" className="ddf-line-input" value={inqForm.name} onChange={setInq("name")} />
+                <input type="tel" required placeholder="Mobile Number (09XX XXX XXXX)" className="ddf-line-input" value={inqForm.contact} onChange={setInq("contact")} />
                 <textarea
                   rows={3}
                   required
+                  value={inqForm.message}
+                  onChange={setInq("message")}
                   placeholder="Preferred flowers, colors, or target delivery date..."
                   className="ddf-line-input"
                 />
+                {contactErr && (
+                  <div style={{ color: "var(--danger-ink)", fontSize: "0.86rem" }} role="alert">{contactErr}</div>
+                )}
                 <button
                   type="submit"
+                  disabled={contactBusy}
                   style={{
                     alignSelf: "flex-start",
                     border: "none",
@@ -537,7 +582,7 @@ export default function Home(props) {
                     cursor: "pointer",
                   }}
                 >
-                  Send Inquiry
+                  {contactBusy ? "Sending..." : "Send Inquiry"}
                 </button>
               </form>
             )}

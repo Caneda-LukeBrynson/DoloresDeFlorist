@@ -20,6 +20,11 @@ public class Inquiry {
     @Column(name = "received_at", nullable = false)
     private LocalDateTime receivedAt = LocalDateTime.now();
 
+    private String contact;
+
+    @Column(unique = true)
+    private String reference;
+
     @Column(nullable = false)
     private String status = "New";
 
@@ -61,4 +66,9 @@ public class Inquiry {
 
     public Owner getHandledBy() { return handledBy; }
     public void setHandledBy(Owner handledBy) { this.handledBy = handledBy; }
+
+    public String getContact() { return contact; }
+    public void setContact(String contact) { this.contact = contact; }
+    public String getReference() { return reference; }
+    public void setReference(String reference) { this.reference = reference; }
 }

@@ -22,7 +22,7 @@ import java.util.Map;
 @RequestMapping("/api/calendar")
 public class OrderCalendarController {
 
-    public static final int MAX_ORDERS_PER_DAY = 5;
+    public static final int MAX_ORDERS_PER_DAY = 6;
     private final CalendarOrderRepository orderRepository;
 
     public OrderCalendarController(CalendarOrderRepository orderRepository) {

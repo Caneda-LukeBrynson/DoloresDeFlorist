@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import CalendarAndStockModule from "../components/CalendarAndStockModule";
+import OwnerInquiries from "../components/OwnerInquiries";
+import { useStore } from "../store";
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
 
@@ -12,6 +14,8 @@ export default function Dash({
   const [activeTab, setActiveTab] = useState(tab || "orders");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [recentOrders, setRecentOrders] = useState([]);
+  const { user, inquiries, logout } = useStore();
+  const newInquiries = inquiries.filter((i) => i.status === "New").length;
 
   useEffect(() => {
     if (tab) setActiveTab(tab);
@@ -42,6 +46,29 @@ export default function Dash({
     } else {
       window.location.hash = "#/";
     }
+  }
+
+  if (!user || user.role !== "owner") {
+    return (
+      <div
+        data-theme={theme}
+        style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24, background: "var(--bg)", color: "var(--ink)" }}
+      >
+        <div style={{ maxWidth: 420, textAlign: "center", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 16, padding: 28 }}>
+          <h1 className="ddf-serif" style={{ margin: "0 0 8px", fontSize: "1.7rem" }}>Owner access only</h1>
+          <p style={{ color: "var(--muted)", margin: "0 0 18px" }}>
+            Please sign in with the Login button on the storefront to open the dashboard.
+          </p>
+          <button
+            type="button"
+            onClick={goStorefront}
+            style={{ border: "none", background: "var(--forest)", color: "#ffffff", padding: "11px 22px", borderRadius: 10, fontWeight: 700, cursor: "pointer" }}
+          >
+            Go to storefront
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -235,6 +262,20 @@ export default function Dash({
           white-space: nowrap;
         }
 
+        .ddf-sb-count {
+          float: right;
+          background: #ffffff;
+          color: #17231c;
+          font-size: 0.72rem;
+          font-weight: 700;
+          padding: 1px 8px;
+          border-radius: 999px;
+        }
+        .ddf-sb-btn.active .ddf-sb-count {
+          background: #1b3b2b;
+          color: #ffffff;
+        }
+
         /* Mobile Topbar */
         .ddf-owner-mobilebar {
           display: none;
@@ -341,6 +382,14 @@ export default function Dash({
             >
               Flower Stock
             </button>
+            <button
+              type="button"
+              className={`ddf-sb-btn ${activeTab === "inquiries" ? "active" : ""}`}
+              onClick={() => selectTab("inquiries")}
+            >
+              Inquiries
+              {newInquiries > 0 && <span className="ddf-sb-count">{newInquiries}</span>}
+            </button>
           </nav>
         </div>
 
@@ -361,6 +410,9 @@ export default function Dash({
           >
             &larr; Back to Storefront
           </button>
+          <button type="button" className="ddf-sb-btn" onClick={() => logout()}>
+            Log out
+          </button>
         </div>
       </aside>
 
@@ -371,7 +423,7 @@ export default function Dash({
               <div>
                 <h1 className="ddf-orders-title">Today&apos;s Orders</h1>
                 <p className="ddf-orders-sub">
-                  {recentOrders.length} / 20 daily slots booked
+                  {recentOrders.length} / 6 daily slots booked
                 </p>
               </div>
               <button
@@ -408,6 +460,8 @@ export default function Dash({
               </div>
             )}
           </div>
+        ) : activeTab === "inquiries" ? (
+          <OwnerInquiries />
         ) : (
           <CalendarAndStockModule
             initialSection={activeTab === "stock" ? "stock" : "calendar"}

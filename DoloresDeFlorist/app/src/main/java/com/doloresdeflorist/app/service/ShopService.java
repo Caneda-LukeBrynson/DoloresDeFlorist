@@ -18,12 +18,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 @Transactional
 public class ShopService {
 
-    public static final int MAX_PER_DAY = 3;
+    public static final int MAX_PER_DAY = 6;
     private static final List<String> STATUSES = List.of(
             "Awaiting approval", "Preparing", "Out for delivery", "Delivered", "Completed", "Cancelled", "Declined");
     private static final List<String> CLOSED = List.of("Cancelled", "Declined");
@@ -59,6 +60,7 @@ public class ShopService {
     private final ArrangementStockUseRepository recipes;
     private final CustomerRepository customers;
     private final OwnerRepository owners;
+    private final PlatformRepository platforms;
 
     public ShopService(CustomerOrderRepository orders, OrderItemRepository items,
                        OrderItemStockUseRepository itemUses, StatusLogRepository statusLogs,
@@ -68,7 +70,7 @@ public class ShopService {
                        FlowerStockRepository stock, StockMovementRepository movements,
                        LowStockAlertRepository alerts, ArrangementRepository arrangements,
                        ArrangementStockUseRepository recipes, CustomerRepository customers,
-                       OwnerRepository owners) {
+                       OwnerRepository owners, PlatformRepository platforms) {
         this.orders = orders;
         this.items = items;
         this.itemUses = itemUses;
@@ -86,6 +88,7 @@ public class ShopService {
         this.recipes = recipes;
         this.customers = customers;
         this.owners = owners;
+        this.platforms = platforms;
     }
 
     // ---------- reading ----------
@@ -158,6 +161,8 @@ public class ShopService {
         Customer linked = inq != null ? inq.getCustomer() : null;
         CustomerOrder o = newOrder(nextCode(), source.isEmpty() ? "Other" : source, "Preparing",
                 customer, str(b, "contact"), item, qty, price, due, address, linked);
+        o.setNotes(str(b, "notes"));
+        orders.save(o);
 
         if (inq != null) {
             final Long orderInquiryId = inq.getId();
@@ -175,27 +180,50 @@ public class ShopService {
         return orderMap(o);
     }
 
+    // Anyone can order. A logged-in customer is linked to their account; everyone else gets a guest customer row.
     public Map<String, Object> submitWeb(Session s, Map<String, Object> b) {
-        String customer = str(b, "customer");
-        String contact = str(b, "contact");
+        final String customer = str(b, "customer");
+        final String contact = str(b, "contact");
         String item = str(b, "item");
         String address = str(b, "address");
+        String notes = str(b, "notes");
         int qty = intOf(b, "qty");
         LocalDate due = date(b, "due");
         if (customer.isEmpty() || contact.isEmpty() || item.isEmpty() || qty <= 0 || due == null || address.isEmpty()) {
             throw bad("Please fill in every field.");
         }
+        if (customer.length() > 100 || contact.length() > 100 || address.length() > 255 || notes.length() > 1000 || qty > 100) {
+            throw bad("One of the fields is too long.");
+        }
         if (due.isBefore(LocalDate.now())) throw bad("Please pick a delivery date that is today or later.");
         if (countOn(due) >= MAX_PER_DAY) throw bad("That day is fully booked. Please pick another date.");
+        Arrangement a = arrangements.findByName(item).orElseThrow(() -> bad("Please choose an arrangement from the list."));
 
-        Customer account = customers.findById(s.customerId())
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Please log in again."));
-        Arrangement a = arrangements.findByName(item).orElse(null);
-        BigDecimal total = a != null ? a.getPrice().multiply(BigDecimal.valueOf(qty)) : decimal(b, "price");
+        Customer account = null;
+        if (s != null && "customer".equals(s.role()) && s.customerId() != null) {
+            account = customers.findById(s.customerId()).orElse(null);
+        }
+        if (account == null) {
+            account = customers.findAll().stream()
+                    .filter(c -> c.getUsername() == null && contact.equals(c.getContactNo()) && customer.equalsIgnoreCase(c.getName()))
+                    .findFirst().orElse(null);
+        }
+        if (account == null) {
+            Customer g = new Customer();
+            g.setName(customer);
+            g.setContactNo(contact);
+            g.setAddress(address);
+            account = customers.save(g);
+        }
 
+        BigDecimal total = a.getPrice().multiply(BigDecimal.valueOf(qty));
         CustomerOrder o = newOrder(nextCode(), "Web", "Awaiting approval",
                 customer, contact, item, qty, total, due, address, account);
+        o.setNotes(notes);
+        orders.save(o);
         WebOrder w = webRecord(o, item, qty, contact, account);
+        w.setNotes(notes);
+        webOrders.save(w);
 
         Notification n = new Notification();
         n.setRecipient("owner");
@@ -219,6 +247,8 @@ public class ShopService {
         if (!due.equals(o.getDueDate())) checkCapacity(due);
 
         o.setCustomerName(customer);
+        if (b.containsKey("contact")) o.setContact(str(b, "contact"));
+        if (b.containsKey("notes")) o.setNotes(str(b, "notes"));
         o.setDeliveryAddress(address);
         o.setDueDate(due);
         o.setTotalPrice(price);
@@ -301,12 +331,109 @@ public class ShopService {
         inquiries.save(inq);
     }
 
+    // The customer's website form. Inquiries only come from the website. The inquiries table still needs a platform
+    // row, so every inquiry is attached to one internal "Website" platform that is never shown in the app.
+    public Map<String, Object> sendInquiry(Session s, Map<String, Object> b) {
+        Customer account = null;
+        if (s != null && "customer".equals(s.role()) && s.customerId() != null) {
+            account = customers.findById(s.customerId()).orElse(null);
+        }
+        Inquiry i = addInquiry("Website", str(b, "name"), str(b, "contact"), str(b, "message"), account, true);
+        return inquiryMap(i);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> inquiryByRef(String ref) {
+        return inquiryMap(findInquiryByRef(ref));
+    }
+
+    public Map<String, Object> customerMessage(String ref, String text) {
+        Inquiry inq = findInquiryByRef(ref);
+        String t = text == null ? "" : text.trim();
+        if (t.isEmpty() || t.length() > 2000) throw bad("Type a message first.");
+        InquiryMessage m = new InquiryMessage();
+        m.setInquiry(inq);
+        m.setFromOwner(false);
+        m.setText(t);
+        messages.save(m);
+        inq.setStatus("New");
+        inquiries.save(inq);
+        Notification n = new Notification();
+        n.setRecipient("owner");
+        n.setMessage("New message from " + inq.getSenderName());
+        notifications.save(n);
+        return inquiryMap(inq);
+    }
+
+    // Used by the demo data seeder: a website inquiry, optionally already answered by the owner.
+    public void seedInquiry(String name, String contact, String message, String ownerReply) {
+        Map<String, Object> b = new LinkedHashMap<>();
+        b.put("name", name);
+        b.put("contact", contact);
+        b.put("message", message);
+        Map<String, Object> made = sendInquiry(null, b);
+        if (ownerReply != null) reply(((Number) made.get("id")).longValue(), ownerReply);
+    }
+
+    private Inquiry addInquiry(String platformName, String name, String contact, String message,
+                               Customer customer, boolean notifyOwner) {
+        if (name.isEmpty() || message.isEmpty()) throw bad("Please enter a name and a message.");
+        if (name.length() > 100 || contact.length() > 100 || message.length() > 2000) throw bad("One of the fields is too long.");
+        Platform platform = platforms.findAll().stream()
+                .filter(p -> p.getName().equalsIgnoreCase(platformName)).findFirst().orElse(null);
+        if (platform == null) {
+            Owner owner = owners.findAll().stream().findFirst()
+                    .orElseThrow(() -> bad("The shop owner has not been set up yet."));
+            platform = new Platform();
+            platform.setName(platformName);
+            platform.setOwner(owner);
+            platform = platforms.save(platform);
+        }
+        Inquiry i = new Inquiry();
+        i.setPlatform(platform);
+        i.setSenderName(name);
+        i.setContact(contact.isEmpty() ? null : contact);
+        i.setMessage(message);
+        i.setStatus("New");
+        i.setCustomer(customer);
+        i.setReference(UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase());
+        i = inquiries.save(i);
+        if (notifyOwner) {
+            Notification n = new Notification();
+            n.setRecipient("owner");
+            n.setMessage("New inquiry from " + name);
+            notifications.save(n);
+        }
+        return i;
+    }
+
+    private Inquiry findInquiryByRef(String ref) {
+        String r = ref == null ? "" : ref.trim();
+        return inquiries.findAll().stream()
+                .filter(i -> i.getReference() != null && i.getReference().equalsIgnoreCase(r))
+                .findFirst()
+                .orElseThrow(() -> notFound("We could not find that inquiry."));
+    }
+
     // ---------- stock ----------
 
-    public void addStock(String name, int qty, int min) {
+    public void addStock(String name, int qty, int min, String category, String unit) {
         if (name == null || name.trim().isEmpty() || qty < 0) throw bad("Enter a name and a quantity.");
-        FlowerStock f = stock.save(new FlowerStock(name.trim(), "Flower", qty, Math.max(0, min), "stems"));
+        String type = "Supply".equalsIgnoreCase(category) ? "Supply" : "Flower";
+        String u = unit == null || unit.trim().isEmpty() ? "stems" : unit.trim();
+        FlowerStock f = stock.save(new FlowerStock(name.trim(), type, qty, Math.max(0, min), u));
         if (qty > 0) move(f, qty, "Initial stock");
+        checkAlert(f);
+    }
+
+    // Used for supplier deliveries (positive) or corrections (negative).
+    public void adjustStock(Long id, int delta, String reason) {
+        FlowerStock f = stock.findById(id).orElseThrow(() -> notFound("Stock item not found."));
+        int next = Math.max(0, f.getQuantity() + delta);
+        int actual = next - f.getQuantity();
+        f.setQuantity(next);
+        stock.save(f);
+        if (actual != 0) move(f, actual, reason == null || reason.isEmpty() ? "Manual adjustment" : reason);
         checkAlert(f);
     }
 
@@ -396,10 +523,24 @@ public class ShopService {
         orders.save(o);
         logStatus(o, status);
         syncDelivery(o, status);
+        notifyDelivery(o, status);
         for (WebOrder w : webOrdersOf(o)) {
             w.setStatus(status);
             webOrders.save(w);
         }
+    }
+
+    // Delivery events notify the customer (shown to them as the status on their tracking page).
+    private void notifyDelivery(CustomerOrder o, String status) {
+        String text;
+        if ("Out for delivery".equals(status)) text = "Your order " + o.getTrackingCode() + " is out for delivery.";
+        else if ("Delivered".equals(status)) text = "Your order " + o.getTrackingCode() + " has been delivered. Please press Order Received.";
+        else return;
+        Notification n = new Notification();
+        n.setRecipient("customer");
+        n.setMessage(text);
+        deliveries.findByOrderId(o.getId()).ifPresent(n::setDelivery);
+        notifications.save(n);
     }
 
     private void logStatus(CustomerOrder o, String status) {
@@ -542,6 +683,8 @@ public class ShopService {
         m.put("name", displayName(f));
         m.put("qty", f.getQuantity());
         m.put("min", f.getLowStockThreshold());
+        m.put("category", f.getCategory());
+        m.put("unit", f.getUnit());
         return m;
     }
 
@@ -559,8 +702,9 @@ public class ShopService {
         }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", i.getId());
-        m.put("platform", i.getPlatform().getName());
         m.put("name", i.getSenderName());
+        m.put("contact", i.getContact() == null ? "" : i.getContact());
+        m.put("reference", i.getReference());
         m.put("status", i.getStatus());
         m.put("thread", thread);
         return m;
@@ -587,6 +731,7 @@ public class ShopService {
         m.put("status", o.getStatus());
         m.put("source", o.getSource());
         m.put("contact", o.getContact() == null ? "" : o.getContact());
+        m.put("notes", o.getNotes() == null ? "" : o.getNotes());
         return m;
     }
 

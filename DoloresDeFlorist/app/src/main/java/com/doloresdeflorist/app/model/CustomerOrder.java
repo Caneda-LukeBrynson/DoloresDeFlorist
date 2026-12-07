@@ -36,6 +36,9 @@ public class CustomerOrder {
 
     private String contact;
 
+    @Column(columnDefinition = "TEXT")
+    private String notes;
+
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 
@@ -84,4 +87,6 @@ public class CustomerOrder {
     public void setCustomerName(String customerName) { this.customerName = customerName; }
     public String getContact() { return contact; }
     public void setContact(String contact) { this.contact = contact; }
+    public String getNotes() { return notes; }
+    public void setNotes(String notes) { this.notes = notes; }
 }

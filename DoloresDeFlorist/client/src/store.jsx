@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState } from 'react'
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:8080/api'
 
-export const MAX_PER_DAY = 3
+export const MAX_PER_DAY = 6
 export const STATUSES = ['Awaiting approval', 'Preparing', 'Out for delivery', 'Delivered', 'Completed', 'Cancelled', 'Declined']
 // Filled from the database when the app loads. Pages read it while rendering.
 export const ARRANGEMENTS = []
@@ -119,6 +119,14 @@ export function StoreProvider({ children }) {
       else if (token) await refresh()
       return r
     },
+    refresh: () => refresh(),
+    // Inquiries come from the website form. Customers use the private reference link to read replies.
+    sendInquiry: async (x) => {
+      const r = await act('/shop/inquiries', x)
+      return r.error ? { error: r.error } : { inquiry: r.data }
+    },
+    getInquiry: (ref) => call(`/shop/inquiry/${encodeURIComponent(ref)}`),
+    messageInquiry: (ref, text) => call(`/shop/inquiry/${encodeURIComponent(ref)}/message`, { method: 'POST', body: { text } }),
     track: (id) => call(`/shop/track/${code(id)}`),
     setQty: (id, qty) => run(`/shop/stock/${id}/qty`, { qty }),
     addStock: (name, qty, min) => run('/shop/stock', { name, qty, min }),

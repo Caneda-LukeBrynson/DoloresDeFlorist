@@ -15,12 +15,12 @@ export default function OrderForm({ inq, order, onDone }) {
   const price = f.price === '' ? auto : +f.price
   const submit = async () => {
     const x = { ...f, qty: +f.qty, price }
-    const r = await (order ? updateOrder(order.id, x) : createOrder({ ...x, source: inq.platform }, inq.id))
+    const r = await (order ? updateOrder(order.id, x) : createOrder({ ...x, source: 'Inquiry' }, inq.id))
     r.error ? setErr(r.error) : onDone(r.order)
   }
   return (
     <div className="panel">
-      {!order && <h3>Create order from {inq.platform} inquiry</h3>}
+      {!order && <h3>Create order from inquiry</h3>}
       <OrderField label="Customer"><input value={f.customer} onChange={set('customer')} /></OrderField>
       <OrderField label="Arrangement">
         <select value={f.item} onChange={set('item')}>{ARRANGEMENTS.map((a) => <option key={a.name}>{a.name}</option>)}</select>

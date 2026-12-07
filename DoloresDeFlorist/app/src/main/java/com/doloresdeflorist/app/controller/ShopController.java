@@ -6,7 +6,6 @@ import com.doloresdeflorist.app.service.ShopService;
 import com.doloresdeflorist.app.service.ShopService.ApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -69,12 +68,29 @@ public class ShopController {
         return shop.received(code);
     }
 
-    // ----- customer -----
+    // ----- customer (no account needed) -----
+
+    @PostMapping("/inquiries")
+    public Map<String, Object> sendInquiry(@RequestHeader(value = "Authorization", required = false) String auth,
+                                           @RequestBody Map<String, Object> body) {
+        return shop.sendInquiry(sessions.get(auth), body);
+    }
+
+    @GetMapping("/inquiry/{ref}")
+    public Map<String, Object> inquiryByRef(@PathVariable String ref) {
+        return shop.inquiryByRef(ref);
+    }
+
+    @PostMapping("/inquiry/{ref}/message")
+    public Map<String, Object> customerMessage(@PathVariable String ref, @RequestBody Map<String, Object> body) {
+        Object text = body.get("text");
+        return shop.customerMessage(ref, text == null ? "" : text.toString());
+    }
 
     @PostMapping("/orders/web")
     public Map<String, Object> submitWeb(@RequestHeader(value = "Authorization", required = false) String auth,
                                          @RequestBody Map<String, Object> body) {
-        return shop.submitWeb(need(auth, "customer"), body);
+        return shop.submitWeb(sessions.get(auth), body);
     }
 
     // ----- owner -----
@@ -128,7 +144,19 @@ public class ShopController {
                                         @RequestBody Map<String, Object> body) {
         need(auth, "owner");
         Object name = body.get("name");
-        shop.addStock(name == null ? "" : name.toString(), num(body.get("qty")), num(body.get("min")));
+        Object category = body.get("category");
+        Object unit = body.get("unit");
+        shop.addStock(name == null ? "" : name.toString(), num(body.get("qty")), num(body.get("min")),
+                category == null ? "" : category.toString(), unit == null ? "" : unit.toString());
+        return ok();
+    }
+
+    @PostMapping("/stock/{id}/adjust")
+    public Map<String, Object> adjustStock(@RequestHeader(value = "Authorization", required = false) String auth,
+                                           @PathVariable Long id, @RequestBody Map<String, Object> body) {
+        need(auth, "owner");
+        Object reason = body.get("reason");
+        shop.adjustStock(id, num(body.get("delta")), reason == null ? "" : reason.toString());
         return ok();
     }
 

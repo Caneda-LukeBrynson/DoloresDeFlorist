@@ -3,6 +3,7 @@ import { StoreProvider } from "./store";
 import Home from "./pages/Home";
 import WebOrderForm from "./pages/WebOrderForm";
 import OrderTracking from "./pages/OrderTracking";
+import Inquiry from "./pages/Inquiry";
 import Dash from "./pages/Dash";
 
 export default function App() {
@@ -187,6 +188,8 @@ export default function App() {
           <WebOrderForm {...sharedProps} />
         ) : page === "track" ? (
           <OrderTracking code={arg} {...sharedProps} />
+        ) : page === "inquiry" ? (
+          <Inquiry code={arg} {...sharedProps} />
         ) : page === "owner" || page === "calendar-stock" ? (
           <Dash tab={arg || "calendar-stock"} {...sharedProps} />
         ) : (

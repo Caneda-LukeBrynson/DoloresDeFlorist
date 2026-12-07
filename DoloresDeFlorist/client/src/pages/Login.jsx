@@ -46,7 +46,7 @@ export default function Login() {
       </form>
       <div className="panel">
         <strong>Demo accounts</strong>
-        <p>Owner: owner / owner123<br />Customer: customer / customer123</p>
+        <p>Customer: customer / customer123</p>
       </div>
     </main>
   )

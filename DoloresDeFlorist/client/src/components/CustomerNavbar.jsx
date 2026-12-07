@@ -1,5 +1,6 @@
 import { useState } from "react";
 import BrandLogo from "./BrandLogo";
+import { useStore } from "../store";
 
 export default function CustomerNavbar({
   active = "home",
@@ -20,6 +21,8 @@ export default function CustomerNavbar({
   const [loginUser, setLoginUser] = useState("");
   const [loginPass, setLoginPass] = useState("");
   const [loginErr, setLoginErr] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
+  const { user, login, logout } = useStore();
 
   const cartTotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
 
@@ -55,19 +58,25 @@ export default function CustomerNavbar({
     }
   }
 
-  function handleOwnerLogin(e) {
+  // The server checks the login. Nothing about the owner account is stored or hinted in this file.
+  async function handleOwnerLogin(e) {
     e.preventDefault();
-    if (
-      (loginUser.trim().toLowerCase() === "owner" ||
-        loginUser.trim().toLowerCase() === "dolores") &&
-      loginPass.trim() === "dolores2026"
-    ) {
-      setLoginErr("");
-      setLoginOpen(false);
-      handlePage("/owner");
-    } else {
-      setLoginErr("Invalid credentials. Try owner / dolores2026.");
+    setLoginBusy(true);
+    const r = await login(loginUser, loginPass);
+    setLoginBusy(false);
+    if (r.error) {
+      setLoginErr(r.error);
+      return;
     }
+    if (r.user.role !== "owner") {
+      logout();
+      setLoginErr("This login is for the shop owner only.");
+      return;
+    }
+    setLoginErr("");
+    setLoginPass("");
+    setLoginOpen(false);
+    setTimeout(() => handlePage("/owner"), 0);
   }
 
   return (
@@ -311,6 +320,13 @@ export default function CustomerNavbar({
             >
               Track Order
             </button>
+            <button
+              type="button"
+              className={`ddf-nav-item ${active === "inquiry" ? "active" : ""}`}
+              onClick={() => handlePage("/inquiry")}
+            >
+              Inquiries
+            </button>
           </nav>
 
           <div className="ddf-nav-actions">
@@ -365,14 +381,14 @@ export default function CustomerNavbar({
             <button
               type="button"
               className="ddf-icon-btn secondary"
-              onClick={() => setLoginOpen(true)}
-              aria-label="Owner Login"
+              onClick={() => (user?.role === "owner" ? handlePage("/owner") : setLoginOpen(true))}
+              aria-label={user?.role === "owner" ? "Owner dashboard" : "Owner Login"}
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="12" cy="8" r="4" />
                 <path d="M4 20c1.8-4 14.2-4 16 0" strokeLinecap="round" />
               </svg>
-              <span className="ddf-hide-xs">Login</span>
+              <span className="ddf-hide-xs">{user?.role === "owner" ? "Dashboard" : "Login"}</span>
             </button>
 
             <button
@@ -399,6 +415,7 @@ export default function CustomerNavbar({
           <button type="button" className="ddf-nav-item" onClick={() => handleAnchor("studio-promise")}>Why Us</button>
           <button type="button" className="ddf-nav-item" onClick={() => handleAnchor("contact-studio")}>Contact</button>
           <button type="button" className="ddf-nav-item" onClick={() => handlePage("/track")}>Track Order</button>
+          <button type="button" className="ddf-nav-item" onClick={() => handlePage("/inquiry")}>Inquiries</button>
           <button type="button" className="ddf-nav-item" onClick={() => handlePage("/order")}>Order Online</button>
         </div>
 
@@ -559,7 +576,8 @@ export default function CustomerNavbar({
             <form onSubmit={handleOwnerLogin} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <input
                 type="text"
-                placeholder="Username (owner)"
+                placeholder="Username"
+                autoComplete="username"
                 value={loginUser}
                 onChange={(e) => setLoginUser(e.target.value)}
                 required
@@ -567,7 +585,8 @@ export default function CustomerNavbar({
               />
               <input
                 type="password"
-                placeholder="Password (dolores2026)"
+                placeholder="Password"
+                autoComplete="current-password"
                 value={loginPass}
                 onChange={(e) => setLoginPass(e.target.value)}
                 required
@@ -580,8 +599,9 @@ export default function CustomerNavbar({
                 type="submit"
                 className="ddf-icon-btn primary"
                 style={{ width: "100%", padding: "12px" }}
+                disabled={loginBusy}
               >
-                Sign In
+                {loginBusy ? "Signing in..." : "Sign In"}
               </button>
             </form>
           </div>
