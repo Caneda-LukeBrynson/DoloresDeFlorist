@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8080/api';
-const DEFAULT_MAX_ORDERS_PER_DAY = 20;
+const DEFAULT_MAX_ORDERS_PER_DAY = 6;
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -15,7 +15,10 @@ function formatLocalDate(dateObj) {
   return `${y}-${m}-${d}`;
 }
 
-export default function CalendarAndStockModule({ mode = "calendar" }) {
+export default function CalendarAndStockModule({ mode, initialSection }) {
+  const resolvedMode =
+    mode === "stock" || initialSection === "stock" ? "stock" : "calendar";
+
   const today = new Date();
   const todayStr = formatLocalDate(today);
 
@@ -83,16 +86,22 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
   }, []);
 
   useEffect(() => {
-    loadMonthSummary();
-  }, [loadMonthSummary]);
+    if (resolvedMode === "calendar") {
+      loadMonthSummary();
+    }
+  }, [resolvedMode, loadMonthSummary]);
 
   useEffect(() => {
-    loadOrdersForDate(selectedDate);
-  }, [selectedDate, loadOrdersForDate]);
+    if (resolvedMode === "calendar" && selectedDate) {
+      loadOrdersForDate(selectedDate);
+    }
+  }, [resolvedMode, selectedDate, loadOrdersForDate]);
 
   useEffect(() => {
-    loadStock();
-  }, [loadStock]);
+    if (resolvedMode === "stock") {
+      loadStock();
+    }
+  }, [resolvedMode, loadStock]);
 
   function stepMonth(delta) {
     let nextMonth = month + delta;
@@ -156,7 +165,7 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
       setItemName("");
       setQuantity(25);
       setThreshold(10);
-      showBanner("success", "Added item to inventory.");
+      showBanner("success", "Added item to flower stock.");
       await loadStock();
     } catch {
       showBanner("error", "Could not add stock item.");
@@ -167,14 +176,15 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
 
   async function handleAdjustStock(id, delta) {
     try {
-      await fetch(`${API_BASE}/stock/${id}/adjust`, {
+      const res = await fetch(`${API_BASE}/stock/${id}/adjust`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ delta }),
       });
+      if (!res.ok) throw new Error("Adjust failed");
       await loadStock();
     } catch {
-      showBanner("error", "Could not update count.");
+      showBanner("error", "Could not update stock quantity.");
     }
   }
 
@@ -185,21 +195,20 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
   );
 
   return (
-    <div style={{ maxWidth: 1040, margin: "0 auto" }}>
+    <div style={{ maxWidth: 1080, margin: "0 auto", padding: "28px 24px 56px" }}>
       <style>{`
         .ddf-line-field {
           padding: 10px 12px;
           border-radius: 9px;
-          border: 1px solid var(--border);
-          background: var(--surface);
-          color: var(--ink);
-          font-family: var(--font-sans);
+          border: 1px solid var(--dash-border, #d2dad0);
+          background: var(--dash-surface, #ffffff);
+          color: var(--dash-ink, #17231c);
           font-size: 0.9rem;
         }
         .ddf-line-btn {
-          border: 1px solid var(--border);
-          background: var(--surface);
-          color: var(--ink);
+          border: 1px solid var(--dash-border, #d2dad0);
+          background: var(--dash-surface, #ffffff);
+          color: var(--dash-ink, #17231c);
           padding: 8px 14px;
           border-radius: 9px;
           font-weight: 600;
@@ -207,11 +216,11 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
           cursor: pointer;
         }
         .ddf-line-btn:hover {
-          background: var(--forest-tint);
+          background: var(--dash-forest-tint, #e4efe8);
         }
         .ddf-line-primary {
           border: none;
-          background: var(--forest);
+          background: var(--dash-forest, #1b3b2b);
           color: #ffffff;
           padding: 10px 16px;
           border-radius: 9px;
@@ -225,12 +234,12 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
           gap: 8px;
           padding-bottom: 24px;
           margin-bottom: 24px;
-          border-bottom: 1px solid var(--border);
+          border-bottom: 1px solid var(--dash-border, #d2dad0);
         }
         .ddf-day-open {
-          border: 1px solid var(--border);
-          background: var(--surface);
-          color: var(--ink);
+          border: 1px solid var(--dash-border, #d2dad0);
+          background: var(--dash-surface, #ffffff);
+          color: var(--dash-ink, #17231c);
           border-radius: 10px;
           padding: 10px;
           text-align: left;
@@ -241,12 +250,12 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
           justify-content: space-between;
         }
         .ddf-day-open.selected {
-          border: 2px solid var(--forest);
-          background: var(--forest-tint);
+          border: 2px solid var(--dash-forest, #1b3b2b);
+          background: var(--dash-forest-tint, #e4efe8);
         }
         .ddf-day-open.over {
-          border: 2px solid var(--danger-border);
-          background: var(--danger-bg);
+          border: 2px solid #dc2626;
+          background: #fef2f2;
         }
         @media (max-width: 640px) {
           .ddf-cal-grid-open { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -257,9 +266,9 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
         <div
           style={{
             padding: "12px 16px",
-            borderBottom: "1px solid var(--border)",
+            borderBottom: "1px solid var(--dash-border, #d2dad0)",
             marginBottom: 18,
-            color: banner.type === "error" ? "var(--danger-ink)" : "var(--accent-ink)",
+            color: banner.type === "error" ? "#991b1b" : "#1b3b2b",
             fontWeight: 600,
           }}
         >
@@ -267,14 +276,20 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
         </div>
       )}
 
-      {mode === "stock" ? (
-        <div>
-          <div style={{ paddingBottom: 14, borderBottom: "1px solid var(--border)", marginBottom: 20 }}>
-            <h1 className="ddf-serif" style={{ margin: "0 0 4px", fontSize: "2rem", color: "var(--ink)" }}>
-              Flower &amp; Supply Stock
+      {resolvedMode === "stock" ? (
+        <section aria-label="Flower Stock">
+          <div
+            style={{
+              paddingBottom: 14,
+              borderBottom: "1px solid var(--dash-border, #d2dad0)",
+              marginBottom: 20,
+            }}
+          >
+            <h1 style={{ margin: "0 0 4px", fontSize: "1.85rem", fontWeight: 700 }}>
+              Flower Stock
             </h1>
-            <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.9rem" }}>
-              Track how many stems or wrappers you have left. Use +5 or -5 as flowers are used or restocked.
+            <p style={{ margin: 0, color: "var(--dash-muted, #4a5a50)", fontSize: "0.9rem" }}>
+              Manage flower and supply inventory counts and low-stock alerts.
             </p>
           </div>
 
@@ -282,15 +297,15 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
             <div
               style={{
                 padding: "12px 16px",
-                borderLeft: "3px solid var(--danger-border)",
-                background: "var(--danger-bg)",
-                color: "var(--danger-ink)",
+                borderLeft: "3px solid #dc2626",
+                background: "#fef2f2",
+                color: "#991b1b",
                 marginBottom: 20,
                 fontSize: "0.88rem",
                 fontWeight: 600,
               }}
             >
-              Low on stock: {lowStockItems.map((i) => `${i.name} (${i.quantity} ${i.unit})`).join(", ")}
+              Low stock: {lowStockItems.map((i) => `${i.name} (${i.quantity} ${i.unit})`).join(", ")}
             </div>
           )}
 
@@ -302,12 +317,12 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
               gap: 10,
               paddingBottom: 20,
               marginBottom: 16,
-              borderBottom: "1px solid var(--border)",
+              borderBottom: "1px solid var(--dash-border, #d2dad0)",
             }}
           >
             <input
               type="text"
-              placeholder="Item name (e.g., Red Roses)"
+              placeholder="Flower or supply name (e.g., Red Roses)"
               value={itemName}
               onChange={(e) => setItemName(e.target.value)}
               required
@@ -326,7 +341,6 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
               min={0}
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
-              placeholder="Count"
               required
               className="ddf-line-field"
             />
@@ -335,7 +349,6 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
               min={0}
               value={threshold}
               onChange={(e) => setThreshold(e.target.value)}
-              placeholder="Low alert"
               required
               className="ddf-line-field"
             />
@@ -343,7 +356,6 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
               type="text"
               value={unit}
               onChange={(e) => setUnit(e.target.value)}
-              placeholder="stems"
               className="ddf-line-field"
             />
             <button type="submit" disabled={submittingStock} className="ddf-line-primary">
@@ -352,7 +364,7 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
           </form>
 
           {stockItems.length === 0 ? (
-            <p style={{ color: "var(--muted)" }}>No stock items added yet.</p>
+            <p style={{ color: "var(--dash-muted, #4a5a50)" }}>No flower stock items added yet.</p>
           ) : (
             <div>
               {stockItems.map((item) => {
@@ -367,26 +379,39 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
                       flexWrap: "wrap",
                       gap: 12,
                       padding: "14px 4px",
-                      borderBottom: "1px solid var(--border)",
+                      borderBottom: "1px solid var(--dash-border, #d2dad0)",
                     }}
                   >
                     <div>
-                      <strong style={{ fontSize: "0.98rem", color: "var(--ink)" }}>{item.name}</strong>
-                      <div style={{ fontSize: "0.84rem", color: isLow ? "var(--danger-ink)" : "var(--muted)" }}>
+                      <strong style={{ fontSize: "0.98rem" }}>{item.name}</strong>
+                      <div
+                        style={{
+                          fontSize: "0.84rem",
+                          color: isLow ? "#991b1b" : "var(--dash-muted, #4a5a50)",
+                        }}
+                      >
                         {isLow
-                          ? `Low stock — alert set at ${item.lowStockThreshold} ${item.unit}`
-                          : `${item.category} • Restock alert at ${item.lowStockThreshold} ${item.unit}`}
+                          ? `Low stock — alert at ${item.lowStockThreshold} ${item.unit}`
+                          : `${item.category} • Low alert at ${item.lowStockThreshold} ${item.unit}`}
                       </div>
                     </div>
 
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <button type="button" className="ddf-line-btn" onClick={() => handleAdjustStock(item.id, -5)}>
+                      <button
+                        type="button"
+                        className="ddf-line-btn"
+                        onClick={() => handleAdjustStock(item.id, -5)}
+                      >
                         -5
                       </button>
-                      <strong style={{ minWidth: 68, textAlign: "center", color: "var(--ink)" }}>
+                      <strong style={{ minWidth: 72, textAlign: "center" }}>
                         {item.quantity} {item.unit}
                       </strong>
-                      <button type="button" className="ddf-line-btn" onClick={() => handleAdjustStock(item.id, 5)}>
+                      <button
+                        type="button"
+                        className="ddf-line-btn"
+                        onClick={() => handleAdjustStock(item.id, 5)}
+                      >
                         +5
                       </button>
                     </div>
@@ -395,9 +420,9 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
               })}
             </div>
           )}
-        </div>
+        </section>
       ) : (
-        <div>
+        <section aria-label="Order Calendar">
           <div
             style={{
               display: "flex",
@@ -406,15 +431,15 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
               alignItems: "center",
               gap: 12,
               paddingBottom: 14,
-              borderBottom: "1px solid var(--border)",
+              borderBottom: "1px solid var(--dash-border, #d2dad0)",
               marginBottom: 20,
             }}
           >
             <div>
-              <h1 className="ddf-serif" style={{ margin: "0 0 4px", fontSize: "2rem", color: "var(--ink)" }}>
+              <h1 style={{ margin: "0 0 4px", fontSize: "1.85rem", fontWeight: 700 }}>
                 Order Calendar
               </h1>
-              <p style={{ margin: 0, color: "var(--muted)", fontSize: "0.9rem" }}>
+              <p style={{ margin: 0, color: "var(--dash-muted, #4a5a50)", fontSize: "0.9rem" }}>
                 Daily limit: {maxPerDay} orders/day. Click a day to see its scheduled orders.
               </p>
             </div>
@@ -423,7 +448,7 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
               <button type="button" className="ddf-line-btn" onClick={() => stepMonth(-1)}>
                 Prev
               </button>
-              <strong style={{ fontSize: "1rem", minWidth: 124, textAlign: "center", color: "var(--ink)" }}>
+              <strong style={{ fontSize: "1rem", minWidth: 124, textAlign: "center" }}>
                 {monthLabel}
               </strong>
               <button type="button" className="ddf-line-btn" onClick={() => stepMonth(1)}>
@@ -433,7 +458,7 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
           </div>
 
           {loadingCalendar ? (
-            <p style={{ color: "var(--muted)" }}>Loading calendar...</p>
+            <p style={{ color: "var(--dash-muted, #4a5a50)" }}>Loading calendar...</p>
           ) : (
             <div className="ddf-cal-grid-open">
               {(monthSummary?.days || []).map((d) => {
@@ -447,7 +472,12 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
                     className={`ddf-day-open ${isSelected ? "selected" : ""} ${isOver ? "over" : ""}`}
                   >
                     <strong style={{ fontSize: "0.92rem" }}>Day {d.dayOfMonth}</strong>
-                    <span style={{ fontSize: "0.78rem", color: isOver ? "var(--danger-ink)" : "var(--muted)" }}>
+                    <span
+                      style={{
+                        fontSize: "0.78rem",
+                        color: isOver ? "#991b1b" : "var(--dash-muted, #4a5a50)",
+                      }}
+                    >
                       {d.orderCount}/{d.maxPerDay ?? maxPerDay} orders
                     </span>
                   </button>
@@ -456,13 +486,19 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
             </div>
           )}
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 32 }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+              gap: 32,
+            }}
+          >
             <div>
-              <h2 className="ddf-serif" style={{ margin: "0 0 10px", fontSize: "1.45rem", color: "var(--ink)" }}>
+              <h2 style={{ margin: "0 0 10px", fontSize: "1.3rem", fontWeight: 700 }}>
                 Orders on {selectedDate}
               </h2>
               {dayOrders.length === 0 ? (
-                <p style={{ color: "var(--muted)", fontSize: "0.9rem" }}>
+                <p style={{ color: "var(--dash-muted, #4a5a50)", fontSize: "0.9rem" }}>
                   No orders scheduled for this date.
                 </p>
               ) : (
@@ -472,13 +508,13 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
                       key={ord.id}
                       style={{
                         padding: "10px 0",
-                        borderBottom: "1px solid var(--border)",
+                        borderBottom: "1px solid var(--dash-border, #d2dad0)",
                         fontSize: "0.9rem",
                       }}
                     >
-                      <strong style={{ color: "var(--ink)" }}>{ord.customerName}</strong> — {ord.arrangement}
+                      <strong>{ord.customerName}</strong> — {ord.arrangement}
                       {ord.address && (
-                        <div style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
+                        <div style={{ fontSize: "0.8rem", color: "var(--dash-muted, #4a5a50)" }}>
                           Address: {ord.address}
                         </div>
                       )}
@@ -488,8 +524,11 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
               )}
             </div>
 
-            <form onSubmit={handleAddOrder} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <h2 className="ddf-serif" style={{ margin: "0 0 4px", fontSize: "1.45rem", color: "var(--ink)" }}>
+            <form
+              onSubmit={handleAddOrder}
+              style={{ display: "flex", flexDirection: "column", gap: 10 }}
+            >
+              <h2 style={{ margin: "0 0 4px", fontSize: "1.3rem", fontWeight: 700 }}>
                 Schedule Order on Calendar
               </h2>
               <input
@@ -515,12 +554,17 @@ export default function CalendarAndStockModule({ mode = "calendar" }) {
                 required
                 className="ddf-line-field"
               />
-              <button type="submit" disabled={submittingOrder} className="ddf-line-primary" style={{ alignSelf: "flex-start" }}>
+              <button
+                type="submit"
+                disabled={submittingOrder}
+                className="ddf-line-primary"
+                style={{ alignSelf: "flex-start" }}
+              >
                 {submittingOrder ? "Saving..." : "Add to Calendar"}
               </button>
             </form>
           </div>
-        </div>
+        </section>
       )}
     </div>
   );

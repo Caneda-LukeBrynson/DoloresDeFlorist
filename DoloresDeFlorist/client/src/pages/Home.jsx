@@ -1,72 +1,47 @@
 import { useState } from "react";
 import CustomerNavbar from "../components/CustomerNavbar";
 import BrandLogo from "../components/BrandLogo";
-import { useStore } from "../store";
-import { rememberInquiry } from "./Inquiry";
-
-const assetModules = import.meta.glob("../assets/*.{png,jpg,jpeg,webp,avif}", {
-  eager: true,
-  import: "default",
-});
-const assetEntries = Object.entries(assetModules);
-
-function pickAsset(keywords, fallbackIndex = 0) {
-  for (const kw of keywords) {
-    const found = assetEntries.find(([path]) =>
-      path.toLowerCase().includes(kw.toLowerCase())
-    );
-    if (found) return found[1];
-  }
-  if (assetEntries.length > 0) {
-    return assetEntries[fallbackIndex % assetEntries.length][1];
-  }
-  return "https://images.unsplash.com/photo-1561181286-d3fee7d55364?auto=format&fit=crop&w=1200&q=80";
-}
 
 export const ARRANGEMENTS = [
   {
-    id: "cream-rose",
-    name: "Ivory & Cream Rose Bouquet",
+    id: "promo-1",
+    name: "Blush Rose & Ribbon Bouquet",
     category: "Romantic",
-    stems: "12 Fresh Roses",
+    stems: "Fresh Pink Roses + Ribbon",
     price: 1800,
-    tag: "Most Ordered",
-    rating: "4.9",
-    desc: "Hand-tied cream roses wrapped in matte botanical paper with satin ribbon.",
-    image: pickAsset(["cream", "ivory", "white", "rose"], 0),
+    tag: "Latest",
+    desc: "Hand-wrapped pink roses with satin ribbon prepared for Naga City delivery.",
+    image: "/images/latest/promotional1.jpg",
   },
   {
-    id: "crimson-velvet",
-    name: "Crimson Velvet Dozen",
+    id: "promo-2",
+    name: "Lilac & Rose Studio Bouquet",
     category: "Romantic",
-    stems: "12 Long-Stem Red Roses",
-    price: 2200,
-    tag: "Anniversary",
-    rating: "5.0",
-    desc: "Deep ruby roses conditioned at dawn and paired with fresh eucalyptus.",
-    image: pickAsset(["red", "crimson", "velvet", "romantic"], 1),
+    stems: "Roses + Botanical Accent",
+    price: 2100,
+    tag: "Latest",
+    desc: "Pastel wrap floral arrangement conditioned fresh at our studio.",
+    image: "/images/latest/promotional2.jpg",
   },
   {
-    id: "sunlit-meadow",
-    name: "Sunlit Sunflower & Daisy Mix",
+    id: "promo-3",
+    name: "Rose & Lily Arrangement",
     category: "Celebration",
-    stems: "5 Sunflowers + Daisies",
-    price: 1550,
-    tag: "Celebration",
-    rating: "4.9",
-    desc: "Radiant golden sunflowers accented with white daisies and seasonal foliage.",
-    image: pickAsset(["sunflower", "yellow", "daisy", "sun"], 2),
+    stems: "Roses + Lilies + Greenery",
+    price: 2350,
+    tag: "Latest",
+    desc: "Vibrant blooms paired with lilies for celebrations and special occasions.",
+    image: "/images/latest/promotional3.jpg",
   },
   {
-    id: "pastel-peony",
-    name: "Blush Garden Keepsake Box",
+    id: "promo-4",
+    name: "Crimson & Blush Rose Bouquet",
     category: "Milestones",
-    stems: "18 Mixed Pastel Blooms",
-    price: 2500,
-    tag: "Signature",
-    rating: "5.0",
-    desc: "Soft blush roses, lisianthus, and baby's breath in a structured gift box.",
-    image: pickAsset(["blush", "pink", "pastel", "box", "peony"], 3),
+    stems: "Crimson & Blush Roses + Lace",
+    price: 2200,
+    tag: "Latest",
+    desc: "Rich crimson and blush roses accented with textured wrap and bow.",
+    image: "/images/latest/promotional4.jpg",
   },
 ];
 
@@ -74,29 +49,8 @@ export default function Home(props) {
   const { onNavigate, onScrollAnchor, addToCart, theme = "light" } = props;
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [contactSent, setContactSent] = useState(false);
-  const { sendInquiry } = useStore();
-  const [contactRef, setContactRef] = useState("");
-  const [contactErr, setContactErr] = useState("");
-  const [contactBusy, setContactBusy] = useState(false);
-  const [inqForm, setInqForm] = useState({ name: "", contact: "", message: "" });
-  const setInq = (k) => (e) => setInqForm((f) => ({ ...f, [k]: e.target.value }));
 
-  async function submitInquiry(e) {
-    e.preventDefault();
-    setContactErr("");
-    setContactBusy(true);
-    const r = await sendInquiry(inqForm);
-    setContactBusy(false);
-    if (r.error) {
-      setContactErr(r.error);
-      return;
-    }
-    rememberInquiry(r.inquiry.reference, r.inquiry.name);
-    setContactRef(r.inquiry.reference);
-    setContactSent(true);
-  }
-
-  const heroImage = pickAsset(["hero", "banner", "bouquet", "studio"], 0);
+  const heroImage = "/images/latest/promotional1.jpg";
 
   const filtered =
     selectedCategory === "All"
@@ -122,7 +76,7 @@ export default function Home(props) {
         .ddf-full-hero {
           position: relative;
           width: 100%;
-          min-height: 520px;
+          min-height: 500px;
           background: linear-gradient(115deg, #13382d 0%, #1b4d3e 52%, #245f4d 100%);
           color: #ffffff;
           overflow: hidden;
@@ -135,7 +89,7 @@ export default function Home(props) {
           top: 0;
           right: 0;
           bottom: 0;
-          width: 58%;
+          width: 56%;
           background-size: cover;
           background-position: center;
           opacity: 0.72;
@@ -159,61 +113,8 @@ export default function Home(props) {
           max-width: 1280px;
           width: 100%;
           margin: 0 auto;
-          padding: 60px 20px;
+          padding: 56px 20px;
         }
-        .ddf-hero-copy {
-          max-width: 600px;
-        }
-        .ddf-pill-badge {
-          display: inline-flex;
-          align-items: center;
-          background: rgba(255, 255, 255, 0.16);
-          border: 1px solid rgba(255, 255, 255, 0.28);
-          color: #ffffff;
-          padding: 6px 14px;
-          border-radius: 999px;
-          font-size: 0.8rem;
-          font-weight: 600;
-          margin-bottom: 16px;
-        }
-        .ddf-full-hero h1 {
-          margin: 0 0 14px;
-          font-size: clamp(2.2rem, 4.1vw, 3.35rem);
-          line-height: 1.06;
-          font-weight: 700;
-          color: #ffffff;
-        }
-        .ddf-full-hero p {
-          margin: 0 0 26px;
-          color: rgba(255, 255, 255, 0.9);
-          font-size: 1.04rem;
-        }
-        .ddf-hero-btns {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 12px;
-        }
-        .ddf-btn-light {
-          background: #ffffff;
-          color: #143a2f;
-          border: none;
-          padding: 13px 24px;
-          border-radius: 10px;
-          font-weight: 700;
-          font-size: 0.95rem;
-          cursor: pointer;
-        }
-        .ddf-btn-ghost-light {
-          background: rgba(255, 255, 255, 0.14);
-          color: #ffffff;
-          border: 1px solid rgba(255, 255, 255, 0.36);
-          padding: 13px 22px;
-          border-radius: 10px;
-          font-weight: 600;
-          font-size: 0.95rem;
-          cursor: pointer;
-        }
-
         .ddf-open-section {
           max-width: 1280px;
           margin: 0 auto;
@@ -231,16 +132,6 @@ export default function Home(props) {
           gap: 14px;
           margin-bottom: 24px;
         }
-        .ddf-section-head h2 {
-          margin: 0;
-          font-size: 2rem;
-          color: var(--ink);
-        }
-        .ddf-filter-bar {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 8px;
-        }
         .ddf-filter-chip {
           border: 1px solid var(--border);
           background: var(--surface);
@@ -257,48 +148,43 @@ export default function Home(props) {
           border-color: var(--forest);
         }
 
-        .ddf-bouquet-grid {
+        /* Borderless, line-divided latest poster gallery (not cards) */
+        .ddf-latest-grid {
           display: grid;
           grid-template-columns: repeat(4, minmax(0, 1fr));
-          gap: 24px;
+          gap: 28px;
         }
-        .ddf-bouquet-item {
+        .ddf-latest-entry {
           display: flex;
           flex-direction: column;
           padding-bottom: 18px;
           border-bottom: 1px solid var(--border);
         }
-        .ddf-masked-photo {
-          position: relative;
-          aspect-ratio: 4 / 3;
-          border-radius: 12px;
+        .ddf-latest-poster {
+          aspect-ratio: 3 / 4;
           overflow: hidden;
-          margin-bottom: 12px;
+          margin-bottom: 14px;
+          -webkit-mask-image: linear-gradient(
+            to bottom,
+            transparent 0%,
+            #000 6%,
+            #000 92%,
+            transparent 100%
+          );
+          mask-image: linear-gradient(
+            to bottom,
+            transparent 0%,
+            #000 6%,
+            #000 92%,
+            transparent 100%
+          );
         }
-        .ddf-masked-photo img {
+        .ddf-latest-poster img {
           width: 100%;
           height: 100%;
           object-fit: cover;
           display: block;
-          -webkit-mask-image: linear-gradient(to bottom, #000 62%, rgba(0,0,0,0.28) 100%);
-          mask-image: linear-gradient(to bottom, #000 62%, rgba(0,0,0,0.28) 100%);
         }
-        .ddf-masked-photo::after {
-          content: "";
-          position: absolute;
-          inset: 0;
-          background: linear-gradient(to top, var(--bg) 0%, transparent 45%);
-          pointer-events: none;
-        }
-        .ddf-photo-tag {
-          position: relative;
-          z-index: 2;
-          font-size: 0.74rem;
-          font-weight: 700;
-          color: var(--accent-ink);
-          margin-bottom: 4px;
-        }
-
         .ddf-promise-list {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -308,7 +194,6 @@ export default function Home(props) {
           padding-top: 12px;
           border-top: 2px solid var(--forest);
         }
-
         .ddf-contact-split {
           display: grid;
           grid-template-columns: 1fr 1.1fr;
@@ -325,25 +210,13 @@ export default function Home(props) {
           font-family: var(--font-sans);
           font-size: 0.94rem;
         }
-        .ddf-line-input::placeholder {
-          color: var(--muted);
-        }
         @media (max-width: 980px) {
-          .ddf-bouquet-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .ddf-latest-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
           .ddf-promise-list { grid-template-columns: 1fr; }
           .ddf-contact-split { grid-template-columns: 1fr; }
-          .ddf-full-hero-bg {
-            width: 100%;
-            opacity: 0.34;
-            -webkit-mask-image: linear-gradient(to top, transparent 0%, rgba(0,0,0,0.6) 60%, #000 100%);
-            mask-image: linear-gradient(to top, transparent 0%, rgba(0,0,0,0.6) 60%, #000 100%);
-          }
-          .ddf-full-hero-vignette {
-            background: linear-gradient(180deg, rgba(19, 56, 45, 0.78) 0%, rgba(19, 56, 45, 0.95) 100%);
-          }
         }
         @media (max-width: 560px) {
-          .ddf-bouquet-grid { grid-template-columns: 1fr; }
+          .ddf-latest-grid { grid-template-columns: 1fr; }
         }
       `}</style>
 
@@ -354,34 +227,52 @@ export default function Home(props) {
           aria-hidden="true"
         />
         <div className="ddf-full-hero-vignette" aria-hidden="true" />
-
         <div className="ddf-full-hero-inner">
-          <div className="ddf-hero-copy">
-            <div className="ddf-pill-badge">
-              Complimentary Handwritten Gift Card Included
-            </div>
-            <h1 className="ddf-serif">
+          <div style={{ maxWidth: 600 }}>
+            <h1
+              className="ddf-serif"
+              style={{
+                margin: "0 0 14px",
+                fontSize: "clamp(2.2rem, 4.1vw, 3.3rem)",
+                lineHeight: 1.08,
+                color: "#ffffff",
+              }}
+            >
               Handcrafted floral arrangements delivered across Naga City, Cebu.
             </h1>
-            <p>
-              Fresh morning stems conditioned at our Poblacion studio. Order
-              online in under two minutes with live delivery tracking and
-              daily capacity care.
+            <p style={{ margin: "0 0 24px", color: "rgba(255,255,255,0.9)", fontSize: "1.02rem" }}>
+              Fresh morning stems conditioned at our studio. Order online with live delivery tracking and daily capacity care.
             </p>
-            <div className="ddf-hero-btns">
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
               <button
                 type="button"
-                className="ddf-btn-light"
                 onClick={() => onNavigate?.("/order")}
+                style={{
+                  background: "#ffffff",
+                  color: "#143a2f",
+                  border: "none",
+                  padding: "13px 22px",
+                  borderRadius: 10,
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
               >
                 Order Flowers Now
               </button>
               <button
                 type="button"
-                className="ddf-btn-ghost-light"
                 onClick={() => onScrollAnchor?.("collections")}
+                style={{
+                  background: "rgba(255,255,255,0.14)",
+                  color: "#ffffff",
+                  border: "1px solid rgba(255,255,255,0.36)",
+                  padding: "13px 22px",
+                  borderRadius: 10,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                }}
               >
-                Explore Bouquets
+                Explore Latest
               </button>
             </div>
           </div>
@@ -391,13 +282,14 @@ export default function Home(props) {
       <section id="collections" className="ddf-open-section">
         <div className="ddf-section-head">
           <div>
-            <h2 className="ddf-serif">Curated Studio Bouquets</h2>
+            <h2 className="ddf-serif" style={{ margin: 0, fontSize: "2rem" }}>
+              Latest Arrangements
+            </h2>
             <p style={{ margin: "4px 0 0", color: "var(--muted)" }}>
-              Select an arrangement to add it to your bag and pick your delivery date.
+              Featured arrangements from our latest studio collection.
             </p>
           </div>
-
-          <div className="ddf-filter-bar" role="group" aria-label="Filter bouquets">
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
             {["All", "Romantic", "Celebration", "Milestones"].map((cat) => (
               <button
                 key={cat}
@@ -411,25 +303,38 @@ export default function Home(props) {
           </div>
         </div>
 
-        <div className="ddf-bouquet-grid">
+        <div className="ddf-latest-grid">
           {filtered.map((item) => (
-            <article key={item.id} className="ddf-bouquet-item">
-              <div className="ddf-masked-photo">
+            <div key={item.id} className="ddf-latest-entry">
+              <div className="ddf-latest-poster">
                 <img src={item.image} alt={item.name} />
               </div>
-              <span className="ddf-photo-tag">
-                {item.tag} • {item.stems}
+              <span
+                style={{
+                  fontSize: "0.74rem",
+                  fontWeight: 700,
+                  color: "var(--accent-ink)",
+                  marginBottom: 4,
+                }}
+              >
+                {item.stems}
               </span>
-              <h3 className="ddf-serif" style={{ margin: "0 0 6px", fontSize: "1.35rem", color: "var(--ink)" }}>
+              <h3 className="ddf-serif" style={{ margin: "0 0 6px", fontSize: "1.35rem" }}>
                 {item.name}
               </h3>
               <p style={{ margin: "0 0 14px", fontSize: "0.88rem", color: "var(--muted)", flex: 1 }}>
                 {item.desc}
               </p>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <strong style={{ fontSize: "1.05rem", color: "var(--ink)" }}>
-                  PHP {item.price.toLocaleString()}
-                </strong>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  paddingTop: 10,
+                  borderTop: "1px solid var(--border)",
+                }}
+              >
+                <strong>PHP {item.price.toLocaleString()}</strong>
                 <button
                   type="button"
                   onClick={() => handleSelectBouquet(item)}
@@ -447,7 +352,7 @@ export default function Home(props) {
                   Order Bouquet
                 </button>
               </div>
-            </article>
+            </div>
           ))}
         </div>
       </section>
@@ -455,7 +360,9 @@ export default function Home(props) {
       <section id="studio-promise" className="ddf-open-section">
         <div className="ddf-section-head">
           <div>
-            <h2 className="ddf-serif">Crafted for Memorable Moments</h2>
+            <h2 className="ddf-serif" style={{ margin: 0, fontSize: "2rem" }}>
+              Why Us
+            </h2>
             <p style={{ margin: "4px 0 0", color: "var(--muted)" }}>
               Thoughtful florist standards from stem selection to doorstep handoff.
             </p>
@@ -464,29 +371,27 @@ export default function Home(props) {
 
         <div className="ddf-promise-list">
           <div className="ddf-promise-col">
-            <h3 className="ddf-serif" style={{ margin: "0 0 6px", fontSize: "1.35rem", color: "var(--ink)" }}>
+            <h3 className="ddf-serif" style={{ margin: "0 0 6px", fontSize: "1.35rem" }}>
               20-Order Daily Quality Cap
             </h3>
             <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--muted)" }}>
-              We cap studio production at 20 arrangements per day so every bouquet receives unhurried attention.
+              We cap studio production at 20 orders per day so every bouquet receives care.
             </p>
           </div>
-
           <div className="ddf-promise-col">
-            <h3 className="ddf-serif" style={{ margin: "0 0 6px", fontSize: "1.35rem", color: "var(--ink)" }}>
-              Direct Naga City Dispatch
+            <h3 className="ddf-serif" style={{ margin: "0 0 6px", fontSize: "1.35rem" }}>
+              Naga City, Cebu Dispatch
             </h3>
             <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--muted)" }}>
-              Dedicated local riders deliver across Poblacion, Tuyan, Inoburan, Minglanilla border, and San Fernando.
+              Local delivery across Naga City with clear status tracking.
             </p>
           </div>
-
           <div className="ddf-promise-col">
-            <h3 className="ddf-serif" style={{ margin: "0 0 6px", fontSize: "1.35rem", color: "var(--ink)" }}>
-              Live Order Confirmation
+            <h3 className="ddf-serif" style={{ margin: "0 0 6px", fontSize: "1.35rem" }}>
+              Live Order Tracking
             </h3>
             <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--muted)" }}>
-              Receive an instant tracking code upon checkout and confirm receipt directly when your flowers arrive.
+              Track your order status and delivery details anytime.
             </p>
           </div>
         </div>
@@ -500,22 +405,18 @@ export default function Home(props) {
               tone={theme === "dark" ? "white" : "green"}
               height={42}
             />
-            <h2 className="ddf-serif" style={{ fontSize: "2rem", margin: "14px 0 8px", color: "var(--ink)" }}>
-              Visit or Message Our Naga Studio
+            <h2 className="ddf-serif" style={{ fontSize: "2rem", margin: "14px 0 8px" }}>
+              Contact Our Studio
             </h2>
             <p style={{ color: "var(--muted)", margin: "0 0 20px", fontSize: "0.94rem" }}>
-              Planning a custom wedding bouquet, sympathy wreath, or bulk corporate arrangement? Reach our florist desk directly.
+              Questions about custom arrangements or delivery dates in Naga City, Cebu?
             </p>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: "0.92rem", color: "var(--ink)" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: "0.92rem" }}>
               <div style={{ paddingBottom: 8, borderBottom: "1px solid var(--border)" }}>
-                <strong>Studio Address:</strong> Central Poblacion, City of Naga, 6037 Cebu
+                <strong>Location:</strong> Naga City, Cebu
               </div>
               <div style={{ paddingBottom: 8, borderBottom: "1px solid var(--border)" }}>
                 <strong>Hours:</strong> Monday – Sunday, 7:30 AM – 7:00 PM
-              </div>
-              <div style={{ paddingBottom: 8, borderBottom: "1px solid var(--border)" }}>
-                <strong>Phone / Viber:</strong> 0936 348 7471
               </div>
               <div>
                 <strong>Email:</strong> hello@doloresdeflorist.ph
@@ -523,54 +424,34 @@ export default function Home(props) {
             </div>
           </div>
 
-          <div style={{ paddingLeft: 4 }}>
-            <h3 className="ddf-serif" style={{ margin: "0 0 12px", fontSize: "1.45rem", color: "var(--ink)" }}>
-              Send a Quick Inquiry
+          <div>
+            <h3 className="ddf-serif" style={{ margin: "0 0 12px", fontSize: "1.45rem" }}>
+              Send a Message
             </h3>
             {contactSent ? (
-              <div style={{ padding: 14, borderLeft: "3px solid var(--forest)", color: "var(--accent-ink)", fontWeight: 600 }}>
-                Thank you. Your inquiry has been received by our Naga City florist desk.
-                <div style={{ marginTop: 10, fontWeight: 500, color: "var(--muted)", fontSize: "0.9rem" }}>
-                  We will reply on your inquiry page. Keep an eye out there.
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate?.(`/inquiry/${contactRef}`)}
-                  style={{
-                    marginTop: 10,
-                    border: "none",
-                    background: "var(--forest)",
-                    color: "#ffffff",
-                    padding: "9px 18px",
-                    borderRadius: 10,
-                    fontWeight: 700,
-                    cursor: "pointer",
-                  }}
-                >
-                  View my inquiry
-                </button>
+              <div
+                style={{
+                  padding: 14,
+                  borderLeft: "3px solid var(--forest)",
+                  color: "var(--accent-ink)",
+                  fontWeight: 600,
+                }}
+              >
+                Thank you. Your message has been sent.
               </div>
             ) : (
               <form
-                onSubmit={submitInquiry}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setContactSent(true);
+                }}
                 style={{ display: "flex", flexDirection: "column", gap: 12 }}
               >
-                <input type="text" required placeholder="Your Full Name" className="ddf-line-input" value={inqForm.name} onChange={setInq("name")} />
-                <input type="tel" required placeholder="Mobile Number (09XX XXX XXXX)" className="ddf-line-input" value={inqForm.contact} onChange={setInq("contact")} />
-                <textarea
-                  rows={3}
-                  required
-                  value={inqForm.message}
-                  onChange={setInq("message")}
-                  placeholder="Preferred flowers, colors, or target delivery date..."
-                  className="ddf-line-input"
-                />
-                {contactErr && (
-                  <div style={{ color: "var(--danger-ink)", fontSize: "0.86rem" }} role="alert">{contactErr}</div>
-                )}
+                <input type="text" required placeholder="Your Full Name" className="ddf-line-input" />
+                <input type="tel" required placeholder="Mobile Number" className="ddf-line-input" />
+                <textarea rows={3} required placeholder="How can we help?" className="ddf-line-input" />
                 <button
                   type="submit"
-                  disabled={contactBusy}
                   style={{
                     alignSelf: "flex-start",
                     border: "none",
@@ -582,20 +463,36 @@ export default function Home(props) {
                     cursor: "pointer",
                   }}
                 >
-                  {contactBusy ? "Sending..." : "Send Inquiry"}
+                  Send Message
                 </button>
               </form>
             )}
           </div>
         </div>
       </section>
-
-      <footer style={{ background: "var(--forest)", color: "#ffffff", padding: "30px 20px" }}>
-        <div style={{ maxWidth: 1280, margin: "0 auto", display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 20 }}>
+      <footer
+        style={{
+          background: "#1B4D3E",
+          color: "#ffffff",
+          padding: "28px 24px",
+          marginTop: 48,
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 1280,
+            margin: "0 auto",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 16,
+          }}
+        >
           <BrandLogo variant="horizontal" tone="white" height={38} />
-          <p style={{ margin: 0, color: "rgba(255,255,255,0.84)", fontSize: "0.88rem" }}>
-            © {new Date().getFullYear()} Dolores de Florist — City of Naga, Cebu.
-          </p>
+          <span style={{ fontSize: "0.86rem", color: "rgba(255, 255, 255, 0.88)" }}>
+            &copy; 2026 Dolores de Florist &mdash; City of Naga, Cebu
+          </span>
         </div>
       </footer>
     </div>

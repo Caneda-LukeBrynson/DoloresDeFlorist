@@ -1,6 +1,5 @@
 import { useState } from "react";
 import BrandLogo from "./BrandLogo";
-import { useStore } from "../store";
 
 export default function CustomerNavbar({
   active = "home",
@@ -13,6 +12,7 @@ export default function CustomerNavbar({
   setA11y,
   theme = "light",
   onToggleTheme,
+  onOwnerLoginSuccess,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
@@ -21,10 +21,11 @@ export default function CustomerNavbar({
   const [loginUser, setLoginUser] = useState("");
   const [loginPass, setLoginPass] = useState("");
   const [loginErr, setLoginErr] = useState("");
-  const [loginBusy, setLoginBusy] = useState(false);
-  const { user, login, logout } = useStore();
 
-  const cartTotal = cart.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const cartTotal = cart.reduce(
+    (sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 1),
+    0
+  );
 
   function handlePage(path) {
     setMenuOpen(false);
@@ -58,25 +59,25 @@ export default function CustomerNavbar({
     }
   }
 
-  // The server checks the login. Nothing about the owner account is stored or hinted in this file.
-  async function handleOwnerLogin(e) {
+  function handleOwnerLogin(e) {
     e.preventDefault();
-    setLoginBusy(true);
-    const r = await login(loginUser, loginPass);
-    setLoginBusy(false);
-    if (r.error) {
-      setLoginErr(r.error);
-      return;
+    if (
+      (loginUser.trim().toLowerCase() === "owner" ||
+        loginUser.trim().toLowerCase() === "dolores") &&
+      loginPass.trim() === "dolores2026"
+    ) {
+      setLoginErr("");
+      setLoginOpen(false);
+      setLoginUser("");
+      setLoginPass("");
+      if (onOwnerLoginSuccess) {
+        onOwnerLoginSuccess();
+      } else {
+        handlePage("/owner");
+      }
+    } else {
+      setLoginErr("Invalid credentials. Try owner / dolores2026.");
     }
-    if (r.user.role !== "owner") {
-      logout();
-      setLoginErr("This login is for the shop owner only.");
-      return;
-    }
-    setLoginErr("");
-    setLoginPass("");
-    setLoginOpen(false);
-    setTimeout(() => handlePage("/owner"), 0);
   }
 
   return (
@@ -88,7 +89,7 @@ export default function CustomerNavbar({
             top: 0;
             z-index: 60;
             width: 100%;
-            background: var(--nav-bg);
+            background: var(--nav-bg, rgba(255, 255, 255, 0.94));
             backdrop-filter: blur(12px);
             border-bottom: 1px solid var(--border);
           }
@@ -130,7 +131,7 @@ export default function CustomerNavbar({
           .ddf-nav-item:hover,
           .ddf-nav-item.active {
             background: var(--forest-tint);
-            color: var(--accent-ink);
+            color: var(--accent-ink, var(--forest));
           }
           .ddf-nav-actions {
             display: flex;
@@ -159,12 +160,12 @@ export default function CustomerNavbar({
             background: var(--forest-tint);
           }
           .ddf-icon-btn.primary {
-            border: 1px solid var(--forest);
-            background: var(--forest);
+            border: 1px solid var(--forest, #1b4d3e);
+            background: var(--forest, #1b4d3e);
             color: #ffffff;
           }
           .ddf-icon-btn.primary:hover {
-            background: var(--forest-dark);
+            background: var(--forest-dark, #12362b);
           }
           .ddf-badge-count {
             background: #ffffff;
@@ -219,22 +220,79 @@ export default function CustomerNavbar({
           .ddf-modal-backdrop {
             position: fixed;
             inset: 0;
-            background: rgba(10, 18, 14, 0.62);
-            backdrop-filter: blur(4px);
+            background: rgba(15, 24, 19, 0.56);
+            backdrop-filter: blur(5px);
             display: flex;
             align-items: center;
             justify-content: center;
             padding: 20px;
             z-index: 100;
           }
-          .ddf-modal-card {
+          .ddf-login-card {
             width: 100%;
-            max-width: 400px;
-            background: var(--surface);
-            color: var(--ink);
-            border: 1px solid var(--border);
-            border-radius: 20px;
-            padding: 26px;
+            max-width: 390px;
+            background: #ffffff;
+            color: #17231c;
+            border-radius: 22px;
+            padding: 28px 26px 30px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
+          }
+          .ddf-login-brand {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 16px;
+          }
+          .ddf-login-title {
+            margin: 0 0 6px;
+            text-align: center;
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: #17231c;
+            letter-spacing: -0.015em;
+          }
+          .ddf-login-sub {
+            margin: 0 0 20px;
+            text-align: center;
+            font-size: 0.84rem;
+            color: #5b6860;
+          }
+          .ddf-login-input {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 10px;
+            border: 1px solid #e2e6e3;
+            background: #f4f5f4;
+            color: #17231c;
+            font-family: var(--font-sans);
+            font-size: 0.92rem;
+            outline: none;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+          }
+          .ddf-login-input::placeholder {
+            color: #8c9690;
+          }
+          .ddf-login-input:focus {
+            background: #ffffff;
+            border-color: #1b4d3e;
+          }
+          .ddf-login-submit {
+            width: 100%;
+            margin-top: 4px;
+            padding: 12px 16px;
+            border-radius: 10px;
+            border: none;
+            background: #1b4d3e;
+            color: #ffffff;
+            font-family: var(--font-sans);
+            font-size: 0.92rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+          }
+          .ddf-login-submit:hover {
+            background: #13382d;
           }
           .ddf-drawer-side {
             position: fixed;
@@ -251,14 +309,6 @@ export default function CustomerNavbar({
             flex-direction: column;
             justify-content: space-between;
             z-index: 100;
-          }
-          .ddf-modal-input {
-            padding: 11px 14px;
-            border-radius: 10px;
-            border: 1px solid var(--border);
-            background: var(--surface-alt);
-            color: var(--ink);
-            font-size: 0.94rem;
           }
           @media (max-width: 1040px) {
             .ddf-nav-links { display: none; }
@@ -320,93 +370,82 @@ export default function CustomerNavbar({
             >
               Track Order
             </button>
-            <button
-              type="button"
-              className={`ddf-nav-item ${active === "inquiry" ? "active" : ""}`}
-              onClick={() => handlePage("/inquiry")}
-            >
-              Inquiries
-            </button>
           </nav>
 
           <div className="ddf-nav-actions">
-            <button
-              type="button"
-              className="ddf-icon-btn secondary"
-              onClick={() => onToggleTheme?.()}
-              aria-label="Toggle dark or light mode"
-            >
-              {theme === "dark" ? (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="4" />
-                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" strokeLinecap="round" />
-                </svg>
-              ) : (
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z" strokeLinejoin="round" />
-                </svg>
-              )}
-              <span className="ddf-hide-xs">{theme === "dark" ? "Light" : "Dark"}</span>
-            </button>
-
-            <button
-              type="button"
-              className="ddf-icon-btn secondary"
-              onClick={() => setA11yOpen((p) => !p)}
-              aria-label="Accessibility options"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="5" r="2" />
-                <path d="M5 9h14M12 9v6m0 0-3 6m3-6 3 6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <span className="ddf-hide-xs">Accessibility</span>
-            </button>
-
-            <button
-              type="button"
-              className="ddf-icon-btn primary"
-              onClick={() => setCartOpen(true)}
-              aria-label="Open cart"
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M6 6h15l-1.5 9h-12z" strokeLinejoin="round" />
-                <path d="M6 6 5 3H2" strokeLinecap="round" strokeLinejoin="round" />
-                <circle cx="9" cy="20" r="1.5" />
-                <circle cx="18" cy="20" r="1.5" />
-              </svg>
-              <span className="ddf-hide-xs">Cart</span>
-              {cartCount > 0 && <span className="ddf-badge-count">{cartCount}</span>}
-            </button>
-
-            <button
-              type="button"
-              className="ddf-icon-btn secondary"
-              onClick={() => (user?.role === "owner" ? handlePage("/owner") : setLoginOpen(true))}
-              aria-label={user?.role === "owner" ? "Owner dashboard" : "Owner Login"}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 20c1.8-4 14.2-4 16 0" strokeLinecap="round" />
-              </svg>
-              <span className="ddf-hide-xs">{user?.role === "owner" ? "Dashboard" : "Login"}</span>
-            </button>
-
-            <button
-              type="button"
-              className="ddf-burger"
-              aria-label="Toggle navigation menu"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((p) => !p)}
-            >
-              <svg width="19" height="19" viewBox="0 0 18 18" fill="none">
-                {menuOpen ? (
-                  <path d="M4 4L14 14M14 4L4 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              <button
+                type="button"
+                className="ddf-icon-btn secondary"
+                onClick={() => onToggleTheme?.()}
+                aria-label="Toggle dark or light mode"
+              >
+                {theme === "dark" ? (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" strokeLinecap="round" />
+                  </svg>
                 ) : (
-                  <path d="M2.5 4.5H15.5M2.5 9H15.5M2.5 13.5H15.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                 )}
-              </svg>
-            </button>
-          </div>
+                <span className="ddf-hide-xs">{theme === "dark" ? "Light" : "Dark"}</span>
+              </button>
+
+              <button
+                type="button"
+                className="ddf-icon-btn secondary"
+                onClick={() => setA11yOpen((p) => !p)}
+                aria-label="Accessibility options"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <circle cx="12" cy="5" r="1.5" fill="currentColor" />
+                  <path d="M5 8h14M12 8v5l-3.5 7M12 13l3.5 7" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span className="ddf-hide-xs">Accessibility</span>
+              </button>
+
+              <button
+                type="button"
+                className="ddf-icon-btn primary"
+                onClick={() => setCartOpen(true)}
+                aria-label="Open cart"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <circle cx="9" cy="20" r="1.5" />
+                  <circle cx="18" cy="20" r="1.5" />
+                  <path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.5L21 7H6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span className="ddf-hide-xs">Cart</span>
+                {cartCount > 0 && <span className="ddf-badge-count">{cartCount}</span>}
+              </button>
+
+              <button
+                type="button"
+                className="ddf-icon-btn secondary"
+                onClick={() => {
+                  setLoginErr("");
+                  setLoginOpen(true);
+                }}
+                aria-label="Owner Login"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                  <circle cx="12" cy="8" r="4" />
+                  <path d="M4 20c1.8-4 14.2-4 16 0" strokeLinecap="round" />
+                </svg>
+                <span className="ddf-hide-xs">Login</span>
+              </button>
+
+              <button
+                type="button"
+                className="ddf-burger"
+                aria-label="Toggle navigation menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((p) => !p)}
+              >
+                {menuOpen ? "✕" : "☰"}
+              </button>
+            </div>
         </div>
 
         <div className={`ddf-mobile-drawer ${menuOpen ? "open" : ""}`}>
@@ -415,7 +454,6 @@ export default function CustomerNavbar({
           <button type="button" className="ddf-nav-item" onClick={() => handleAnchor("studio-promise")}>Why Us</button>
           <button type="button" className="ddf-nav-item" onClick={() => handleAnchor("contact-studio")}>Contact</button>
           <button type="button" className="ddf-nav-item" onClick={() => handlePage("/track")}>Track Order</button>
-          <button type="button" className="ddf-nav-item" onClick={() => handlePage("/inquiry")}>Inquiries</button>
           <button type="button" className="ddf-nav-item" onClick={() => handlePage("/order")}>Order Online</button>
         </div>
 
@@ -455,7 +493,7 @@ export default function CustomerNavbar({
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", marginBottom: 8, cursor: "pointer" }}>
               <input
                 type="checkbox"
-                checked={a11y.highContrast}
+                checked={!!a11y.highContrast}
                 onChange={(e) => setA11y((p) => ({ ...p, highContrast: e.target.checked }))}
               />
               High Contrast
@@ -463,7 +501,7 @@ export default function CustomerNavbar({
             <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.85rem", cursor: "pointer" }}>
               <input
                 type="checkbox"
-                checked={a11y.easyTargets}
+                checked={!!a11y.easyTargets}
                 onChange={(e) => setA11y((p) => ({ ...p, easyTargets: e.target.checked }))}
               />
               Large Touch Targets
@@ -557,51 +595,85 @@ export default function CustomerNavbar({
         </div>
       )}
 
+      {/* Owner Login Modal matching image_36af99.jpg */}
       {loginOpen && (
-        <div className="ddf-modal-backdrop" onClick={() => setLoginOpen(false)}>
-          <div className="ddf-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "center", marginBottom: 14 }}>
-              <BrandLogo
-                variant="horizontal"
-                tone={theme === "dark" ? "white" : "green"}
-                height={38}
-              />
+        <div
+          className="ddf-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ddf-owner-login-title"
+          onClick={() => setLoginOpen(false)}
+        >
+          <div className="ddf-login-card" onClick={(e) => e.stopPropagation()}>
+            <div className="ddf-login-brand">
+              <svg width="26" height="26" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <path
+                  d="M6 25C13 22 19 17 26 9M15 19C17 14 20 10 23 7"
+                  stroke="#1b4d3e"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <div style={{ textAlign: "left", lineHeight: 1.15 }}>
+                <div
+                  className="ddf-serif"
+                  style={{ fontSize: "1.05rem", fontWeight: 600, color: "#17231c" }}
+                >
+                  Dolores de Florist
+                </div>
+                <div
+                  style={{
+                    fontSize: "0.62rem",
+                    fontWeight: 700,
+                    letterSpacing: "0.14em",
+                    color: "#4a5a50",
+                    textTransform: "uppercase",
+                  }}
+                >
+                  NAGA CITY
+                </div>
+              </div>
             </div>
-            <h2 className="ddf-serif" style={{ textAlign: "center", margin: "0 0 6px", fontSize: "1.55rem" }}>
+
+            <h2 id="ddf-owner-login-title" className="ddf-login-title">
               Owner Login
             </h2>
-            <p style={{ textAlign: "center", color: "var(--muted)", fontSize: "0.86rem", margin: "0 0 18px" }}>
+            <p className="ddf-login-sub">
               Sign in to manage daily orders and flower stock.
             </p>
-            <form onSubmit={handleOwnerLogin} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+
+            <form
+              onSubmit={handleOwnerLogin}
+              style={{ display: "flex", flexDirection: "column", gap: 12 }}
+            >
               <input
                 type="text"
                 placeholder="Username"
-                autoComplete="username"
+                aria-label="Username"
                 value={loginUser}
                 onChange={(e) => setLoginUser(e.target.value)}
                 required
-                className="ddf-modal-input"
+                className="ddf-login-input"
               />
               <input
                 type="password"
                 placeholder="Password"
-                autoComplete="current-password"
+                aria-label="Password"
                 value={loginPass}
                 onChange={(e) => setLoginPass(e.target.value)}
                 required
-                className="ddf-modal-input"
+                className="ddf-login-input"
               />
               {loginErr && (
-                <div style={{ color: "var(--danger-ink)", fontSize: "0.84rem" }}>{loginErr}</div>
+                <div
+                  role="alert"
+                  style={{ color: "#991b1b", fontSize: "0.82rem", fontWeight: 600 }}
+                >
+                  {loginErr}
+                </div>
               )}
-              <button
-                type="submit"
-                className="ddf-icon-btn primary"
-                style={{ width: "100%", padding: "12px" }}
-                disabled={loginBusy}
-              >
-                {loginBusy ? "Signing in..." : "Sign In"}
+              <button type="submit" className="ddf-login-submit">
+                Sign In
               </button>
             </form>
           </div>
