@@ -1,5 +1,6 @@
 import { useState } from "react";
 import BrandLogo from "./BrandLogo";
+import { useStore } from "../store";
 
 export default function CustomerNavbar({
   active = "home",
@@ -21,6 +22,8 @@ export default function CustomerNavbar({
   const [loginUser, setLoginUser] = useState("");
   const [loginPass, setLoginPass] = useState("");
   const [loginErr, setLoginErr] = useState("");
+  const [loginBusy, setLoginBusy] = useState(false);
+  const { login, logout } = useStore();
 
   const cartTotal = cart.reduce(
     (sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 1),
@@ -59,24 +62,28 @@ export default function CustomerNavbar({
     }
   }
 
-  function handleOwnerLogin(e) {
+  async function handleOwnerLogin(e) {
     e.preventDefault();
-    if (
-      (loginUser.trim().toLowerCase() === "owner" ||
-        loginUser.trim().toLowerCase() === "dolores") &&
-      loginPass.trim() === "dolores2026"
-    ) {
-      setLoginErr("");
-      setLoginOpen(false);
-      setLoginUser("");
-      setLoginPass("");
-      if (onOwnerLoginSuccess) {
-        onOwnerLoginSuccess();
-      } else {
-        handlePage("/owner");
-      }
+    setLoginErr("");
+    setLoginBusy(true);
+    const r = await login(loginUser.trim(), loginPass);
+    setLoginBusy(false);
+    if (r.error) {
+      setLoginErr(r.error);
+      return;
+    }
+    if (r.user.role !== "owner") {
+      logout();
+      setLoginErr("This login is for the owner only.");
+      return;
+    }
+    setLoginOpen(false);
+    setLoginUser("");
+    setLoginPass("");
+    if (onOwnerLoginSuccess) {
+      onOwnerLoginSuccess();
     } else {
-      setLoginErr("Invalid credentials. Try owner / dolores2026.");
+      handlePage("/owner");
     }
   }
 
@@ -672,8 +679,8 @@ export default function CustomerNavbar({
                   {loginErr}
                 </div>
               )}
-              <button type="submit" className="ddf-login-submit">
-                Sign In
+              <button type="submit" className="ddf-login-submit" disabled={loginBusy}>
+                {loginBusy ? "Signing in..." : "Sign In"}
               </button>
             </form>
           </div>
