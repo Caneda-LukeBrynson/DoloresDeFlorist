@@ -317,7 +317,7 @@ export default function CustomerNavbar({
             justify-content: space-between;
             z-index: 100;
           }
-          @media (max-width: 1040px) {
+          @media (max-width: 1180px) {
             .ddf-nav-links { display: none; }
             .ddf-burger { display: inline-flex; }
           }
@@ -376,6 +376,13 @@ export default function CustomerNavbar({
               onClick={() => handlePage("/track")}
             >
               Track Order
+            </button>
+            <button
+              type="button"
+              className={`ddf-nav-item ${active === "inquiry" ? "active" : ""}`}
+              onClick={() => handlePage("/inquiry")}
+            >
+              My Inquiries
             </button>
           </nav>
 
@@ -461,6 +468,7 @@ export default function CustomerNavbar({
           <button type="button" className="ddf-nav-item" onClick={() => handleAnchor("studio-promise")}>Why Us</button>
           <button type="button" className="ddf-nav-item" onClick={() => handleAnchor("contact-studio")}>Contact</button>
           <button type="button" className="ddf-nav-item" onClick={() => handlePage("/track")}>Track Order</button>
+          <button type="button" className="ddf-nav-item" onClick={() => handlePage("/inquiry")}>My Inquiries</button>
           <button type="button" className="ddf-nav-item" onClick={() => handlePage("/order")}>Order Online</button>
         </div>
 

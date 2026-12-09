@@ -1,3 +1,3 @@
-export default function OrderField({ label, children }) {
-  return <label className="field"><span>{label}</span>{children}</label>
+export default function OrderField({ label, children, className = '' }) {
+  return <label className={`field ${className}`.trim()}><span>{label}</span>{children}</label>
 }

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import CustomerNavbar from "../components/CustomerNavbar";
 import BrandLogo from "../components/BrandLogo";
+import { useStore } from "../store";
+import { rememberInquiry } from "./Inquiry";
 
 export const ARRANGEMENTS = [
   {
@@ -48,7 +50,34 @@ export const ARRANGEMENTS = [
 export default function Home(props) {
   const { onNavigate, onScrollAnchor, addToCart, theme = "light" } = props;
   const [selectedCategory, setSelectedCategory] = useState("All");
+  const { sendInquiry } = useStore();
   const [contactSent, setContactSent] = useState(false);
+  const [contactForm, setContactForm] = useState({ name: "", contact: "", message: "" });
+  const [contactBusy, setContactBusy] = useState(false);
+  const [contactErr, setContactErr] = useState("");
+  const [contactRef, setContactRef] = useState("");
+  const setContactField = (k) => (e) => setContactForm((f) => ({ ...f, [k]: e.target.value }));
+
+  // Sends the message to the florist desk. The reference code is the customer's private key to the thread.
+  async function submitContact(e) {
+    e.preventDefault();
+    setContactErr("");
+    setContactBusy(true);
+    const r = await sendInquiry({
+      name: contactForm.name.trim(),
+      contact: contactForm.contact.trim(),
+      message: contactForm.message.trim(),
+    });
+    setContactBusy(false);
+    if (r.error) {
+      setContactErr(r.error);
+      return;
+    }
+    rememberInquiry(r.inquiry.reference, r.inquiry.name);
+    setContactRef(r.inquiry.reference);
+    setContactForm({ name: "", contact: "", message: "" });
+    setContactSent(true);
+  }
 
   const heroImage = "/images/latest/promotional1.jpg";
 
@@ -438,33 +467,116 @@ export default function Home(props) {
                 }}
               >
                 Thank you. Your message has been sent.
+                <div style={{ fontWeight: 500, fontSize: "0.88rem", color: "var(--muted)", margin: "6px 0 12px" }}>
+                  Your reference code is <strong style={{ color: "var(--ink)", letterSpacing: "0.06em" }}>{contactRef}</strong>.
+                  We will reply on your inquiry page.
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.(`/inquiry/${contactRef}`)}
+                    style={{
+                      border: "none",
+                      background: "var(--forest)",
+                      color: "#ffffff",
+                      padding: "10px 20px",
+                      borderRadius: 10,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    View my inquiry
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setContactSent(false)}
+                    style={{
+                      border: "1px solid var(--border)",
+                      background: "var(--surface)",
+                      color: "var(--ink)",
+                      padding: "10px 20px",
+                      borderRadius: 10,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    Send another message
+                  </button>
+                </div>
               </div>
             ) : (
               <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  setContactSent(true);
-                }}
+                onSubmit={submitContact}
                 style={{ display: "flex", flexDirection: "column", gap: 12 }}
               >
-                <input type="text" required placeholder="Your Full Name" className="ddf-line-input" />
-                <input type="tel" required placeholder="Mobile Number" className="ddf-line-input" />
-                <textarea rows={3} required placeholder="How can we help?" className="ddf-line-input" />
-                <button
-                  type="submit"
-                  style={{
-                    alignSelf: "flex-start",
-                    border: "none",
-                    background: "var(--forest)",
-                    color: "#ffffff",
-                    padding: "11px 22px",
-                    borderRadius: 10,
-                    fontWeight: 700,
-                    cursor: "pointer",
-                  }}
-                >
-                  Send Message
-                </button>
+                <input
+                  type="text"
+                  required
+                  maxLength={100}
+                  placeholder="Your Full Name"
+                  aria-label="Your full name"
+                  className="ddf-line-input"
+                  value={contactForm.name}
+                  onChange={setContactField("name")}
+                />
+                <input
+                  type="tel"
+                  required
+                  maxLength={100}
+                  placeholder="Mobile Number"
+                  aria-label="Mobile number"
+                  className="ddf-line-input"
+                  value={contactForm.contact}
+                  onChange={setContactField("contact")}
+                />
+                <textarea
+                  rows={3}
+                  required
+                  maxLength={2000}
+                  placeholder="How can we help?"
+                  aria-label="Your message"
+                  className="ddf-line-input"
+                  value={contactForm.message}
+                  onChange={setContactField("message")}
+                />
+                {contactErr && (
+                  <div role="alert" style={{ color: "var(--danger-ink)", fontSize: "0.86rem", fontWeight: 600 }}>
+                    {contactErr}
+                  </div>
+                )}
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+                  <button
+                    type="submit"
+                    disabled={contactBusy}
+                    style={{
+                      border: "none",
+                      background: "var(--forest)",
+                      color: "#ffffff",
+                      padding: "11px 22px",
+                      borderRadius: 10,
+                      fontWeight: 700,
+                      cursor: contactBusy ? "default" : "pointer",
+                      opacity: contactBusy ? 0.7 : 1,
+                    }}
+                  >
+                    {contactBusy ? "Sending..." : "Send Message"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate?.("/inquiry")}
+                    style={{
+                      border: "none",
+                      background: "transparent",
+                      color: "var(--accent-ink)",
+                      padding: "11px 4px",
+                      fontWeight: 700,
+                      cursor: "pointer",
+                      textDecoration: "underline",
+                    }}
+                  >
+                    My inquiries
+                  </button>
+                </div>
               </form>
             )}
           </div>

@@ -24,6 +24,19 @@ export function rememberInquiry(ref, name) {
 
 const STATUS_TEXT = { New: "Waiting for a reply", Replied: "Replied", Handled: "Answered" };
 
+// Makes links in a message tappable, such as the order tracking link the owner sends.
+function linkify(text) {
+  return text.split(/(https?:\/\/[^\s]+)/g).map((part, i) =>
+    /^https?:\/\//.test(part) ? (
+      <a key={i} href={part} style={{ color: "inherit", textDecoration: "underline", fontWeight: 700 }}>
+        {part}
+      </a>
+    ) : (
+      part
+    )
+  );
+}
+
 export default function Inquiry(props) {
   const { code = "", onNavigate, onScrollAnchor } = props;
   const { getInquiry, messageInquiry } = useStore();
@@ -32,6 +45,8 @@ export default function Inquiry(props) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const saved = readSavedInquiries();
+  const [rows, setRows] = useState({});
+  const [refInput, setRefInput] = useState("");
 
   const load = useCallback(async () => {
     if (!code) return;
@@ -42,6 +57,8 @@ export default function Inquiry(props) {
     } else {
       setInq(r.data);
       setErr("");
+      // An inquiry opened with a reference code joins this device's list.
+      if (!readSavedInquiries().some((s) => s.ref === code)) rememberInquiry(code, r.data.name);
     }
   }, [code]);
 
@@ -54,6 +71,30 @@ export default function Inquiry(props) {
     const t = setInterval(load, 15000);
     return () => clearInterval(t);
   }, [code]);
+
+  // On the list view, look up each saved inquiry so the customer can see which ones have a reply.
+  useEffect(() => {
+    if (code) return undefined;
+    let live = true;
+    const refs = readSavedInquiries().map((s) => s.ref);
+    Promise.all(refs.map((ref) => getInquiry(ref).then((r) => [ref, r]))).then((all) => {
+      if (!live) return;
+      const next = {};
+      all.forEach(([ref, r]) => {
+        next[ref] = r.error ? { missing: true } : { status: r.data.status, last: r.data.thread[r.data.thread.length - 1] };
+      });
+      setRows(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, [code]);
+
+  function openByRef(e) {
+    e.preventDefault();
+    const ref = refInput.trim().toUpperCase();
+    if (ref) onNavigate?.(`/inquiry/${ref}`);
+  }
 
   async function send(e) {
     e.preventDefault();
@@ -168,6 +209,25 @@ export default function Inquiry(props) {
           color: var(--ink);
           border: 1px solid var(--border);
         }
+        .ddf-inq-snippet {
+          margin-top: 4px;
+          font-size: 0.88rem;
+          color: var(--muted);
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+          max-width: 100%;
+        }
+        .ddf-inq-refform {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          margin-top: 22px;
+          padding: 16px;
+          background: var(--surface);
+          border: 1px solid var(--border);
+          border-radius: 12px;
+        }
         .ddf-inq-row {
           display: flex;
           align-items: center;
@@ -186,6 +246,11 @@ export default function Inquiry(props) {
               {inq && <span className="ddf-inq-pill">{STATUS_TEXT[inq.status] || inq.status}</span>}
             </div>
 
+            <p style={{ color: "var(--muted)", fontSize: "0.84rem", margin: "10px 0 0" }}>
+              Reference code: <strong style={{ color: "var(--ink)", letterSpacing: "0.06em" }}>{code}</strong>
+              {" "}Keep it to open this inquiry on another device.
+            </p>
+
             {err && !inq && (
               <p style={{ color: "var(--danger-ink)", marginTop: 18 }} role="alert">{err}</p>
             )}
@@ -197,7 +262,7 @@ export default function Inquiry(props) {
                   {inq.thread.map((m, i) => (
                     <div key={i} className={`ddf-inq-bubble ${m.from === "owner" ? "owner" : "customer"}`}>
                       <small>{m.from === "owner" ? "Dolores de Florist" : "You"}</small>
-                      {m.text}
+                      {linkify(m.text)}
                     </div>
                   ))}
                 </div>
@@ -240,21 +305,59 @@ export default function Inquiry(props) {
               <p style={{ color: "var(--muted)" }}>You have not sent an inquiry yet.</p>
             ) : (
               <div>
-                {saved.map((s) => (
-                  <div key={s.ref} className="ddf-inq-row">
-                    <div>
-                      <strong>{s.name}</strong>
-                      <div style={{ color: "var(--muted)", fontSize: "0.84rem" }}>
-                        {new Date(s.at).toLocaleString()}
+                {saved.map((s) => {
+                  const row = rows[s.ref];
+                  return (
+                    <div key={s.ref} className="ddf-inq-row">
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                          <strong>{s.name}</strong>
+                          {row && !row.missing && (
+                            <span className="ddf-inq-pill">{STATUS_TEXT[row.status] || row.status}</span>
+                          )}
+                        </div>
+                        <div style={{ color: "var(--muted)", fontSize: "0.84rem" }}>
+                          {new Date(s.at).toLocaleString()} · {s.ref}
+                        </div>
+                        {row && row.missing && (
+                          <div style={{ color: "var(--danger-ink)", fontSize: "0.84rem" }}>
+                            We could not find this inquiry anymore.
+                          </div>
+                        )}
+                        {row && !row.missing && row.last && (
+                          <div className="ddf-inq-snippet">
+                            {row.last.from === "owner" ? "Dolores de Florist: " : "You: "}
+                            {row.last.text}
+                          </div>
+                        )}
                       </div>
+                      <button type="button" className="ddf-inq-btn" onClick={() => onNavigate?.(`/inquiry/${s.ref}`)}>
+                        Open
+                      </button>
                     </div>
-                    <button type="button" className="ddf-inq-btn" onClick={() => onNavigate?.(`/inquiry/${s.ref}`)}>
-                      Open
-                    </button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
+            <form onSubmit={openByRef} className="ddf-inq-refform">
+              <label htmlFor="ddf-inq-ref" style={{ fontWeight: 700, fontSize: "0.88rem" }}>
+                Have a reference code from another device?
+              </label>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <input
+                  id="ddf-inq-ref"
+                  className="ddf-inq-input"
+                  style={{ flex: 1, minWidth: 180 }}
+                  value={refInput}
+                  onChange={(e) => setRefInput(e.target.value)}
+                  placeholder="Enter reference code"
+                  maxLength={20}
+                />
+                <button type="submit" className="ddf-inq-btn secondary" disabled={!refInput.trim()}>
+                  Open
+                </button>
+              </div>
+            </form>
             <p style={{ marginTop: 22 }}>
               <button type="button" className="ddf-inq-btn secondary" onClick={goToForm}>
                 Send a new inquiry

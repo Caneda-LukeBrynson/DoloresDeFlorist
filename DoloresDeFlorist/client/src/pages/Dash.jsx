@@ -387,7 +387,7 @@ export default function Dash({
               className={`ddf-sb-btn ${activeTab === "inquiries" ? "active" : ""}`}
               onClick={() => selectTab("inquiries")}
             >
-              Inquiries
+              Inquiry Messages
               {newInquiries > 0 && <span className="ddf-sb-count">{newInquiries}</span>}
             </button>
           </nav>

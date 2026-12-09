@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store";
+import OrderForm from "./OrderForm";
 
 const STATUS_TEXT = { New: "New", Replied: "Replied", Handled: "Handled" };
 
-// Owner side of the website inquiries: read what customers sent, reply, and mark them handled.
 export default function OwnerInquiries() {
   const { inquiries, reply, handle, refresh } = useStore();
   const [sel, setSel] = useState(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [made, setMade] = useState(null);
+  const [copied, setCopied] = useState(false);
+  const msgsRef = useRef(null);
 
-  // Pick up new customer messages without a page reload.
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
   useEffect(() => {
@@ -20,6 +23,39 @@ export default function OwnerInquiries() {
 
   const cur = inquiries.find((i) => i.id === sel) || null;
   const last = (i) => i.thread[i.thread.length - 1];
+  const link = made ? `${window.location.origin}/#/track/${made.id}` : "";
+
+  const threadLen = cur ? cur.thread.length : 0;
+  useEffect(() => {
+    const el = msgsRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [sel, threadLen, creating, made]);
+
+  function pick(id) {
+    setSel(id);
+    setCreating(false);
+    setMade(null);
+    setText("");
+    setCopied(false);
+  }
+
+  async function sendLink() {
+    if (!cur || !made) return;
+    setBusy(true);
+    await reply(cur.id, `Hi ${made.customer}, your order ${made.id} is confirmed. Track it here: ${link}`);
+    setBusy(false);
+    setMade(null);
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // Clipboard blocked: the link stays selectable in the box.
+    }
+  }
 
   async function send() {
     const t = text.trim();
@@ -91,6 +127,9 @@ export default function OwnerInquiries() {
           background: #fef3c7;
           color: #92400e;
           border-color: #f3d98b;
+        }
+        .ddf-owner-layout[data-theme="dark"] .ddf-inq-tag {
+          color: #8fd1ae;
         }
         .ddf-owner-layout[data-theme="dark"] .ddf-inq-tag.new {
           background: #332912;
@@ -167,6 +206,53 @@ export default function OwnerInquiries() {
           opacity: 0.6;
           cursor: default;
         }
+        .ddf-inq-secondary {
+          border: 1px solid var(--dash-border);
+          background: var(--dash-surface);
+          color: var(--dash-ink);
+          padding: 10px 18px;
+          border-radius: 10px;
+          font-size: 0.88rem;
+          font-weight: 600;
+          letter-spacing: 0;
+          cursor: pointer;
+        }
+        .ddf-inq-secondary:hover:not(:disabled) {
+          background: var(--dash-surface-alt);
+        }
+        .ddf-inq-secondary:disabled {
+          opacity: 0.6;
+          cursor: default;
+        }
+        .ddf-inq-made h3 {
+          margin: 0 0 6px;
+          font-family: var(--font-display, Georgia, serif);
+          font-size: 1.35rem;
+          font-weight: 600;
+          color: var(--dash-ink);
+        }
+        .ddf-inq-made p {
+          margin: 0 0 12px;
+          font-size: 0.9rem;
+          color: var(--dash-muted);
+        }
+        .ddf-inq-link {
+          width: 100%;
+          padding: 10px 12px;
+          margin-bottom: 12px;
+          border-radius: 10px;
+          border: 1px solid var(--dash-border);
+          background: var(--dash-surface-alt);
+          color: var(--dash-ink);
+          font-family: inherit;
+          font-size: 0.88rem;
+        }
+        .ddf-inq-ref {
+          margin: 2px 0 0;
+          font-size: 0.78rem;
+          color: var(--dash-muted);
+          letter-spacing: 0.04em;
+        }
         @media (max-width: 860px) {
           .ddf-inq-split { grid-template-columns: 1fr; }
         }
@@ -174,7 +260,7 @@ export default function OwnerInquiries() {
 
       <div className="ddf-orders-header">
         <div>
-          <h1 className="ddf-orders-title">Inquiries</h1>
+          <h1 className="ddf-orders-title">Inquiry Messages</h1>
           <p className="ddf-orders-sub">Messages customers send from the website. Replies show up on their inquiry page.</p>
         </div>
       </div>
@@ -191,7 +277,7 @@ export default function OwnerInquiries() {
                 key={i.id}
                 type="button"
                 className={`ddf-inq-item ${i.id === sel ? "on" : ""}`}
-                onClick={() => setSel(i.id)}
+                onClick={() => pick(i.id)}
               >
                 <div className="ddf-inq-top">
                   <strong>{i.name}</strong>
@@ -211,37 +297,79 @@ export default function OwnerInquiries() {
                   <div>
                     <h2 className="ddf-order-customer" style={{ margin: 0 }}>{cur.name}</h2>
                     {cur.contact && <p className="ddf-order-meta">Contact: {cur.contact}</p>}
+                    {cur.reference && <p className="ddf-inq-ref">Ref. {cur.reference}</p>}
                   </div>
                   <span className={`ddf-inq-tag ${cur.status === "New" ? "new" : ""}`}>{STATUS_TEXT[cur.status] || cur.status}</span>
                 </div>
 
-                <div className="ddf-inq-msgs">
-                  {cur.thread.map((m, idx) => (
-                    <div key={idx} className={`ddf-inq-msg ${m.from === "owner" ? "owner" : "customer"}`}>
-                      <small>{m.from === "owner" ? "You" : cur.name}</small>
-                      {m.text}
+                {creating ? (
+                  <div style={{ marginTop: 16 }}>
+                    <OrderForm
+                      inq={cur}
+                      onDone={(o) => {
+                        setCreating(false);
+                        setMade(o);
+                      }}
+                      onCancel={() => setCreating(false)}
+                    />
+                  </div>
+                ) : made ? (
+                  <div className="ddf-inq-made" style={{ marginTop: 16 }}>
+                    <h3>Order {made.id} created</h3>
+                    <p>Send {made.customer} the order link so they can track the order and confirm when it arrives.</p>
+                    <input
+                      readOnly
+                      className="ddf-inq-link"
+                      value={link}
+                      aria-label="Order link"
+                      onFocus={(e) => e.target.select()}
+                    />
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <button type="button" className="ddf-btn-primary" onClick={sendLink} disabled={busy}>
+                        {busy ? "Sending..." : "Send link in reply"}
+                      </button>
+                      <button type="button" className="ddf-inq-secondary" onClick={copyLink}>
+                        {copied ? "Copied" : "Copy link"}
+                      </button>
+                      <button type="button" className="ddf-inq-secondary" onClick={() => setMade(null)}>
+                        Close
+                      </button>
                     </div>
-                  ))}
-                </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="ddf-inq-msgs" ref={msgsRef}>
+                      {cur.thread.map((m, idx) => (
+                        <div key={idx} className={`ddf-inq-msg ${m.from === "owner" ? "owner" : "customer"}`}>
+                          <small>{m.from === "owner" ? "You" : cur.name}</small>
+                          {m.text}
+                        </div>
+                      ))}
+                    </div>
 
-                <textarea
-                  rows={3}
-                  className="ddf-inq-area"
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  placeholder="Type a reply"
-                  aria-label="Reply"
-                />
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-                  <button type="button" className="ddf-btn-primary" onClick={send} disabled={busy || !text.trim()}>
-                    {busy ? "Sending..." : "Send reply"}
-                  </button>
-                  {cur.status !== "Handled" && (
-                    <button type="button" className="ddf-btn-secondary" onClick={() => handle(cur.id)}>
-                      Mark as handled
-                    </button>
-                  )}
-                </div>
+                    <textarea
+                      rows={3}
+                      className="ddf-inq-area"
+                      value={text}
+                      onChange={(e) => setText(e.target.value)}
+                      placeholder="Type a reply"
+                      aria-label="Reply"
+                    />
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+                      <button type="button" className="ddf-btn-primary" onClick={send} disabled={busy || !text.trim()}>
+                        {busy ? "Sending..." : "Send reply"}
+                      </button>
+                      <button type="button" className="ddf-inq-secondary" onClick={() => setCreating(true)}>
+                        Create order
+                      </button>
+                      {cur.status !== "Handled" && (
+                        <button type="button" className="ddf-inq-secondary" onClick={() => handle(cur.id)}>
+                          Mark as handled
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
               </>
             )}
           </div>
